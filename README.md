@@ -396,16 +396,17 @@ slowly.
 > mode it is another press. A stop you send before the relay confirms is held
 > back until the confirmation arrives and only then tapped out, so it cannot be
 > swallowed. If the confirmation never arrives, no tap is sent, because it would
-> start a motor that never ran. A *reversal* is held back the same way: sending
-> the cover the other way before the confirmation has arrived stops it once the
-> relay confirms, counts the run up to that stop, then waits out the usual settle
-> gap before driving the other way, whether the command was a position or an open
-> or close. With
-> [Reverse on an opposite open/close](#reverse-on-an-opposite-openclose) off, an
-> open or close, or a position of 0% or 100% against the direction of travel,
-> only stops the cover, and a second command then drives it; on a cover with
-> tilt, an open or close only stops it. In **Switch** and **Pulse** mode a stop
-> is sent straight away, without waiting for the confirmation.
+> start a motor that never ran. (In **Single button** mode it is sent if the
+> presses that were reported left the motor running.) A *reversal* is held back
+> the same way: sending the cover the other way before the confirmation has
+> arrived stops it once the relay confirms, counts the run up to that stop, then
+> waits out the usual settle gap before driving the other way, whether the
+> command was a position or an open or close. With [Reverse on an opposite
+> open/close](#reverse-on-an-opposite-openclose) off, an open or close, or a
+> position of 0% or 100% against the direction of travel, only stops the cover,
+> and a second command then drives it; on a cover with tilt, an open or close
+> only stops it. In **Switch** and **Pulse** mode a stop is sent straight away,
+> without waiting for the confirmation.
 
 #### Send stop signal at endpoints
 
@@ -778,7 +779,8 @@ Stop a running calibration test and save the result. If you finish a test before
 the relay has confirmed the move (see
 [Wait for relay confirmation](#wait-for-relay-confirmation-before-tracking)), no
 timing is saved and the call fails, but the cover is still recorded at the limit
-it was driven to.
+it was driven to. In **Single button** mode, if the presses reported so far leave
+the motor running the other way, the position follows it instead.
 
 | Field | Description |
 | --- | --- |

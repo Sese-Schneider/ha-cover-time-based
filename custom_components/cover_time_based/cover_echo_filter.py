@@ -362,9 +362,17 @@ class SwitchEchoMixin(_MixinBase):
         self._last_command = None
         return None
 
-    def _follow_unfinished_drive(self, wait: FeedbackWait, limit: int | None) -> None:
-        """Track a motor that part of a given-up drive left running to ``limit``."""
+    def _follow_unfinished_drive(
+        self, wait: FeedbackWait | None, limit: int | None
+    ) -> None:
+        """Track a motor that part of a given-up drive left running to ``limit``.
+
+        From now when no reports were awaited (``wait`` is None).
+        """
         if limit is None:
+            return
+        if (self._travel_time_open if limit else self._travel_time_close) is None:
+            # A first calibration: nothing to time the motor by yet.
             return
         self._log("_follow_unfinished_drive :: still running to %d", limit)
         if self.travel_calc.current_position() is None:
@@ -374,15 +382,25 @@ class SwitchEchoMixin(_MixinBase):
         self.travel_calc.start_travel(
             limit,
             delay=self._travel_startup_delay or 0.0,
-            base_monotonic=self._echo_anchor(wait.ons_seen[-1], wait.since),
+            base_monotonic=self._echo_anchor(wait.ons_seen[-1], wait.since)
+            if wait is not None
+            else None,
         )
+        if self.travel_calc.position_reached():
+            # Settled now, not on the next tick: a stop held until the give-up
+            # would press a motor already at rest.
+            self._park_axis_at_limit(self.travel_calc, limit)
+            self._last_command = None
+            return
         self.start_auto_updater()
 
     async def _release_unconfirmed_relay(self, entity_id) -> None:
         """Release a relay that may be on after all, only its report lost.
 
         A no-op here: a momentary relay releases itself, and a stop sent to an
-        idle motor can start it. Switch mode overrides this.
+        idle motor can start it. Switch mode overrides this to turn its
+        latched relay off, and single-button mode to send none of the presses
+        left. ``entity_id`` is None when no report is still awaited.
         """
         return
 

@@ -451,6 +451,11 @@ class CoverTimeBased(
         """
         self._removed = True
         self._supersede_movement()
+        # An axis held behind the other motor's pre-step never started.
+        axis_held = (
+            self._pending_travel_target is not None
+            or self._pending_tilt_target is not None
+        )
         self._clear_multiphase_tilt_state()
         self.stop_auto_updater()
         for unsub in self._state_listener_unsubs:
@@ -544,7 +549,7 @@ class CoverTimeBased(
             self._last_command = None
             if self._has_tilt_motor():
                 await self._send_tilt_stop()
-        if waiting and (unconfirmed is not None or not stops_itself):
+        if axis_held or (waiting and (unconfirmed is not None or not stops_itself)):
             self._revert_assumed_positions()
         self._settle_axis_after_removal(
             self.travel_calc, driving=travel_driving, fallback_limit=fallback_limit

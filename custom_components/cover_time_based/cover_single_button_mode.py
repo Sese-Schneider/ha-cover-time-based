@@ -188,8 +188,30 @@ class SingleButtonModeCover(SwitchCoverTimeBased):
         motor.
         """
         super()._forget_unconfirmed_drive(wait)
-        self._phase = self._planned_phases[len(wait.ons_seen)]
+        self._phase = self._planned_phases[min(len(wait.ons_seen), wait.presses)]
         return _LIMIT_WHILE_MOVING.get(self._phase) if wait.ons_seen else None
+
+    async def _release_unconfirmed_relay(self, entity_id) -> None:
+        """Send none of the presses left: they belong to a drive given up."""
+        await self._abort_press_plan()
+
+    def _set_position_after_calibration(
+        self, calibration, measured: float | None = None
+    ) -> None:
+        """Go by the phase if the test ended before the presses were all sent.
+
+        The motor is then stopped part-way, or running the other way. Not when
+        the button failed to confirm: the phase is then in doubt too.
+        """
+        closing = self._calibration_endpoint(calibration) == 0
+        action = Action.CLOSE if closing else Action.OPEN
+        if self._calibration_unconfirmed_relay or not plan(self._phase, action):
+            super()._set_position_after_calibration(calibration, measured)
+            return
+        limit = _LIMIT_WHILE_MOVING.get(self._phase)
+        if limit is None:
+            self.travel_calc.clear_position()
+        self._follow_unfinished_drive(None, limit)
 
     async def _supersede_active_press(self) -> None:
         """Cleanly end any in-flight press sequence before a new command.
@@ -450,6 +472,8 @@ class SingleButtonModeCover(SwitchCoverTimeBased):
         phase = _PHASE_AT_ENDPOINT.get(position)
         if phase is not None:
             self._phase = phase
+            # A drive given up later must not undo what was declared.
+            self._planned_phases = [phase] * len(self._planned_phases)
 
     # --- persistence -----------------------------------------------------
     def _extra_persist_data(self) -> dict:

@@ -177,16 +177,22 @@ class CalibrationMixin(_MixinBase):
         self._calibration.feedback_wait = wait
         self._own_feedback_wait(
             wait,
-            self.hass.async_create_task(self._await_calibration_feedback(wait, field)),
+            self.hass.async_create_task(
+                self._await_calibration_feedback(
+                    wait, field, self._movement_epoch, self._travel_motor_drives
+                )
+            ),
         )
 
-    async def _await_calibration_feedback(self, wait: FeedbackWait, field: str) -> None:
+    async def _await_calibration_feedback(
+        self, wait: FeedbackWait, field: str, epoch: int, drives: int
+    ) -> None:
         calibration = self._calibration
         try:
             confirmed = await self._wait_for_relay_echo(wait)
         except RelayNotConfirmedError:
             if self._calibration is calibration:
-                await self._abort_unconfirmed_calibration(wait)
+                await self._abort_unconfirmed_calibration(wait, epoch, drives)
             return
         # None means the report carried no time: keep the command-fire baseline.
         if confirmed is not None and calibration is not None:
@@ -197,19 +203,56 @@ class CalibrationMixin(_MixinBase):
                 wait.entity_id,
             )
 
-    async def _abort_unconfirmed_calibration(self, wait: FeedbackWait) -> None:
+    async def _abort_unconfirmed_calibration(
+        self, wait: FeedbackWait, epoch: int, drives: int
+    ) -> None:
         """End a calibration whose relay never confirmed: it would be timing a
-        move that may not have happened."""
+        move that may not have happened.
+
+        ``epoch`` and ``drives`` are the movement epoch and the count of travel
+        drives as the wait began. A command that has driven this calibration's
+        motor since owns it and all that was recorded. One that drove the other
+        motor, or only claimed the movement (to where the cover already was),
+        leaves a latched relay for this to release.
+        """
         assert self._calibration is not None
+        uses_tilt_motor = self._calibration.uses_tilt_motor
         self._note_calibration_unconfirmed(wait.entity_id)
         # This runs on the wait's own task, which must not cancel itself.
         self._calibration.feedback_wait = None
         self._cancel_calibration_tasks()
         self._restore_calibration_startup_delay()
         self._calibration = None
+        if epoch != self._movement_epoch and (
+            drives != self._travel_motor_drives or self._movement_in_progress()
+        ):
+            self.async_write_ha_state()
+            took_over = (
+                self._moving_tilt_motor
+                or (self._has_tilt_support() and self.tilt_calc.is_traveling())
+                if uses_tilt_motor
+                else drives != self._travel_motor_drives
+            )
+            if not took_over:
+                self._clear_pending_switch(wait.entity_id)
+                await self._release_unconfirmed_relay(wait.entity_id)
+            return
         self._follow_unfinished_drive(wait, self._forget_unconfirmed_drive(wait))
         self.async_write_ha_state()
         await self._release_unconfirmed_relay(wait.entity_id)
+        await self._async_persist_position()
+
+    async def _stop_after_give_up(self) -> None:
+        """Stop a motor that part of a given-up calibration drive left running.
+
+        Sends nothing to one that never started: the give-up put back what a
+        stop goes by.
+        """
+        self._neutralize_tracked_movement()
+        await self._send_travel_stop()
+        self._last_command = None
+        self.async_write_ha_state()
+        await self._async_persist_position()
 
     def _note_calibration_unconfirmed(self, entity_id: str) -> None:
         assert self._calibration is not None
@@ -458,6 +501,7 @@ class CalibrationMixin(_MixinBase):
     async def _calibration_timeout(self):
         """Handle calibration timeout."""
         assert self._calibration is not None
+        calibration = self._calibration
         try:
             await sleep(self._calibration.timeout)
             wait = self._calibration.feedback_wait
@@ -497,9 +541,13 @@ class CalibrationMixin(_MixinBase):
                     # driven continuously towards one; a stepped test's motor
                     # is parked between steps at an unknown position, which is
                     # left alone. A timeout is never a user cancel.
-                    self._note_travel_motor_stop()
-                    if self._driven_continuously_to_endpoint():
-                        self._set_position_after_calibration(self._calibration)
+                    epoch = self._movement_epoch
+                    await self._release_unconfirmed_relay(None)
+                    # A command let in during the release owns the motor.
+                    if epoch == self._movement_epoch:
+                        self._note_travel_motor_stop()
+                        if self._driven_continuously_to_endpoint():
+                            self._set_position_after_calibration(calibration)
                 else:
                     await self._calibration_stop()
             finally:
@@ -507,10 +555,15 @@ class CalibrationMixin(_MixinBase):
                 # calibration state, even if the relay stop above raised —
                 # otherwise the delay stays silently zeroed forever, i.e.
                 # the exact drift the Task 7 fix exists to prevent.
-                self._restore_calibration_startup_delay()
-                if feedback is not None:
+                # Whoever ended this one first has done both, and the next may
+                # have begun.
+                if self._calibration is calibration:
+                    self._restore_calibration_startup_delay()
+                    self._calibration = None
+                if wait is not None and feedback is not None and not feedback.done():
                     feedback.cancel()
-                self._calibration = None
+                    if not wait.confirmed:
+                        self._clear_pending_switch(wait.entity_id)
             self.async_write_ha_state()
         except asyncio.CancelledError:
             _LOGGER.debug("_calibration_timeout :: cancelled")
@@ -536,6 +589,7 @@ class CalibrationMixin(_MixinBase):
             raise HomeAssistantError("No calibration in progress")
 
         cancel = kwargs.get("cancel", False)
+        epoch = self._movement_epoch
         unconfirmed = None
         if cancel:
             # The stop may be a tap, which would start a motor whose start was
@@ -545,16 +599,24 @@ class CalibrationMixin(_MixinBase):
                 calibration.timeout_task.cancel()
             await self._await_confirmation_before_stop()
         elif (wait := calibration.feedback_wait) is not None:
-            if wait.confirmed:
-                # Reported, but the task that stamps the start has yet to run.
+            if wait.future.done():
+                # Reported or timed out, but the task that stamps the start, or
+                # ends the calibration, may have yet to run.
                 assert wait.task is not None
                 await asyncio.wait([wait.task])
-            elif not wait.future.done():
-                unconfirmed = wait.entity_id
+            else:
+                unconfirmed = wait
 
         # Another stop may have got here first, or a newer calibration begun.
         if self._calibration is not calibration or calibration.ending:
             if cancel:
+                if (
+                    self._calibration is None
+                    and not calibration.ending
+                    and epoch == self._movement_epoch
+                ):
+                    calibration.ending = True
+                    await self._stop_after_give_up()
                 return {}
             raise HomeAssistantError("No calibration in progress")
         calibration.ending = True
@@ -574,16 +636,30 @@ class CalibrationMixin(_MixinBase):
                 await self._stop_running_calibration_step()
             elif cancel or not self._self_stops_at_endpoints():
                 await self._calibration_stop()
+            else:
+                await self._release_unconfirmed_relay(
+                    unconfirmed.entity_id if unconfirmed is not None else None
+                )
+                if (
+                    self._calibration is not calibration
+                    or epoch != self._movement_epoch
+                ):
+                    # Reloaded, or a newer command let in, during the release.
+                    raise HomeAssistantError("No calibration in progress")
             # Self-stopping hardware got no stop above: it is at rest.
             self._note_travel_motor_stop()
 
             if unconfirmed is not None:
                 # Finishing says the cover got to its endpoint, so that is
                 # recorded, but when the motor started is unknown: there is no
-                # time to report.
-                self._note_calibration_unconfirmed(unconfirmed)
-                self._clear_pending_switch(unconfirmed)
-                self._set_position_after_calibration(calibration)
+                # time to report. Reports that leave the motor running the
+                # other way say otherwise, and it is followed instead.
+                self._note_calibration_unconfirmed(unconfirmed.entity_id)
+                limit = self._forget_unconfirmed_drive(unconfirmed)
+                if limit is None or limit == self._calibration_endpoint(calibration):
+                    self._set_position_after_calibration(calibration)
+                else:
+                    self._follow_unfinished_drive(unconfirmed, limit)
             elif not cancel:
                 value = self._calculate_calibration_result()
                 result["attribute"] = calibration.attribute
@@ -597,13 +673,14 @@ class CalibrationMixin(_MixinBase):
             # state, even if the relay stop or result computation above
             # raised — otherwise the delay stays silently zeroed forever,
             # i.e. the exact drift the Task 7 fix exists to prevent.
-            self._restore_calibration_startup_delay()
-            self._calibration = None
+            if self._calibration is calibration:
+                self._restore_calibration_startup_delay()
+                self._calibration = None
 
         self.async_write_ha_state()
         if unconfirmed is not None:
             raise HomeAssistantError(
-                f"Calibration stopped: {unconfirmed} did not report that it"
+                f"Calibration stopped: {unconfirmed.entity_id} did not report that it"
                 " switched on, so nothing was measured"
             )
         return result

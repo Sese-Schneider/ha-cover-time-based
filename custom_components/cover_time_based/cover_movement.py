@@ -1053,6 +1053,8 @@ class MovementMixin(_MixinBase):
                     await self._release_displaced_tilt_motor(was_tilt_motor_move)
                 else:
                     self._cancel_startup_delay_task()
+                    # The caller assumes its own axis again if it needs to.
+                    self._revert_assumed_positions()
                     await self._async_handle_command(SERVICE_STOP_COVER)
                 stopped = True
             else:
