@@ -879,6 +879,123 @@ class TestAssumedPositions:
 
         assert cover.tilt_calc.current_position() is None
 
+    def _cover_waiting_for_the_slats(self, make_cover, wait):
+        cover = _stub(_make_dual_motor(make_cover, safe_tilt_position=100))
+        cover._wait_for_relay_feedback = wait
+        cover.tilt_calc.set_position(50)
+        return cover
+
+    def _slats_waiting_for_the_cover(self, make_cover, wait):
+        cover = _stub(_make_dual_motor(make_cover, max_tilt_allowed_position=0))
+        cover._wait_for_relay_feedback = wait
+        cover.travel_calc.set_position(50)
+        return cover
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("wait", [True, False])
+    @pytest.mark.parametrize("command", ["same", "position", "open", "close"])
+    async def test_a_tilt_that_takes_over_leaves_the_position_unknown(
+        self, make_cover, no_settle, command, wait
+    ):
+        cover = self._cover_waiting_for_the_slats(make_cover, wait)
+        await cover.async_open_cover()
+        assert cover._pending_travel_target == 100
+        if command == "same":
+            await cover.set_tilt_position(cover.tilt_calc.current_position())
+        elif command == "position":
+            await cover.set_tilt_position(20)
+        elif command == "open":
+            await cover.async_open_cover_tilt()
+        else:
+            await cover.async_close_cover_tilt()
+
+        assert cover._pending_travel_target is None
+        assert cover.current_cover_position is None
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("wait", [True, False])
+    async def test_a_position_replacing_one_not_started_is_still_driven(
+        self, make_cover, no_settle, wait
+    ):
+        """The start assumed for the Open reads 0, but the cover may be anywhere."""
+        cover = self._cover_waiting_for_the_slats(make_cover, wait)
+        await cover.async_open_cover()
+        await cover.set_position(0)
+
+        assert cover._pending_travel_target == 0
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("wait", [True, False])
+    @pytest.mark.parametrize("command", ["same", "position", "open", "close"])
+    async def test_a_travel_that_takes_over_leaves_the_tilt_unknown(
+        self, make_cover, no_settle, command, wait
+    ):
+        cover = self._slats_waiting_for_the_cover(make_cover, wait)
+        await cover.set_tilt_position(20)
+        assert cover._pending_tilt_target == 20
+        if command == "same":
+            await cover.set_position(cover.travel_calc.current_position())
+        elif command == "position":
+            await cover.set_position(80)
+        elif command == "open":
+            await cover.async_open_cover()
+        else:
+            await cover.async_close_cover()
+
+        assert cover._pending_tilt_target is None
+        assert cover.tilt_calc.current_position() is None
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("wait", [True, False])
+    @pytest.mark.parametrize("command", ["position", "open"])
+    async def test_a_tilt_replacing_one_not_started_is_still_driven(
+        self, make_cover, no_settle, command, wait
+    ):
+        cover = self._slats_waiting_for_the_cover(make_cover, wait)
+        await cover.set_tilt_position(20)
+        assert cover.tilt_calc.current_position() == 100
+        if command == "position":
+            await cover.set_tilt_position(100)
+        else:
+            await cover.async_open_cover_tilt()
+
+        assert cover._pending_tilt_target == 100 or cover.tilt_calc.is_opening()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("limit", [0, 100])
+    async def test_a_repeated_redrive_is_still_driven(
+        self, make_cover, no_settle, limit
+    ):
+        """Back at the limit it was sent to, it would look already done."""
+        cover = self._cover_waiting_for_the_slats(make_cover, False)
+        cover._force_endpoint_redrive = True
+        cover.travel_calc.set_position(limit)
+        await cover.set_position(limit)
+        assert cover._pending_travel_target == limit
+        await cover.set_position(limit)
+
+        assert cover._pending_travel_target == limit
+        assert cover.current_cover_position == 100 - limit
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("axis", ["travel", "tilt"])
+    async def test_a_redrive_that_takes_over_keeps_the_start_it_assumed(
+        self, make_cover, no_settle, axis
+    ):
+        cover = self._slats_waiting_for_the_cover(make_cover, False)
+        cover.tilt_calc.set_position(50)
+        await cover.set_tilt_position(20)
+        assert cover._pending_tilt_target == 20
+        cover._recalibrate_before_position = True
+        if axis == "travel":
+            await cover.set_position(0)
+            calc = cover.travel_calc
+        else:
+            await cover.set_tilt_position(0)
+            calc = cover.tilt_calc
+
+        assert calc.current_position() >= 99
+
     @pytest.mark.asyncio
     async def test_a_position_that_cancels_a_tilt_start_assumes_its_own_again(
         self, make_cover, no_settle
@@ -1909,6 +2026,32 @@ class TestPartlyReportedPresses:
         _mock_position_store.async_save.assert_awaited_once()
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("at_limit", [True, False])
+    async def test_a_close_after_it_stopped_rests_first(
+        self, make_cover, no_settle, at_limit
+    ):
+        """It ran up, though the drive given up was a Close."""
+        times = dict.fromkeys(TRAVEL_TIMES, 0.1) if at_limit else {}
+        cover = _button(make_cover, Phase.STOPPED_AFTER_DOWN, **times)
+        with patch.object(cover_echo_filter, "RELAY_FEEDBACK_TIMEOUT", 0.4):
+            await cover.async_close_cover()
+            await asyncio.sleep(0.05)
+            await self._report(cover, datetime.now(UTC))
+            await _until_given_up(cover)
+        if at_limit:
+            assert cover._phase is Phase.AT_OPEN
+        else:
+            await cover.async_stop_cover()
+            await _turns()
+        with (
+            patch.object(cover_base, "DIRECTION_CHANGE_DELAY", 60),
+            patch.object(cover, "_direction_change_delay", AsyncMock()) as rest,
+        ):
+            await cover.async_close_cover()
+
+        rest.assert_awaited_once()
+
+    @pytest.mark.asyncio
     async def test_a_cancel_held_for_no_report_presses_nothing(
         self, make_cover, no_settle
     ):
@@ -2067,6 +2210,54 @@ class TestPartlyReportedPresses:
             assert cover._phase is Phase.AT_CLOSED
             assert cover.current_cover_position == 0
             assert _at_rest(cover)
+
+    @pytest.mark.asyncio
+    async def test_a_close_after_finishing_just_stopped_rests_first(self, make_cover):
+        """The presses sent ran the motor up and stopped it."""
+        cover = self._unreported(make_cover, True, pulse_time=0.3)
+        with patch.object(cover_single_button_mode, "DIRECTION_CHANGE_DELAY", 0.05):
+            await cover.start_calibration(attribute="travel_time_close", timeout=300)
+            async with asyncio.timeout(5):
+                while cover._phase is not Phase.STOPPED_AFTER_UP:
+                    await asyncio.sleep(0.01)
+            await cover.stop_calibration()
+        assert cover._phase is Phase.STOPPED_AFTER_UP
+        with (
+            patch.object(cover_base, "DIRECTION_CHANGE_DELAY", 60),
+            patch.object(cover, "_direction_change_delay", AsyncMock()) as rest,
+        ):
+            await cover.async_close_cover()
+            await cover.async_will_remove_from_hass()
+
+        rest.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("ended_by", ["finish", "timeout"])
+    @pytest.mark.parametrize("reports_off", [True, False])
+    async def test_an_end_after_the_motor_reached_its_limit_leaves_it_there(
+        self, make_cover, reports_off, ended_by
+    ):
+        """The motor has run since the press, not since the calibration ended."""
+        cover = self._unreported(
+            make_cover, reports_off, **dict.fromkeys(TRAVEL_TIMES, 0.1)
+        )
+        timeout = 300 if ended_by == "finish" else 0.3
+        with patch.object(cover_single_button_mode, "DIRECTION_CHANGE_DELAY", 5):
+            await cover.start_calibration(
+                attribute="travel_time_close", timeout=timeout
+            )
+            if ended_by == "finish":
+                await asyncio.sleep(0.3)
+                await cover.stop_calibration()
+            else:
+                await asyncio.wait([cover._calibration.timeout_task], timeout=2)
+            assert cover._phase is Phase.AT_OPEN
+            assert cover.current_cover_position == 100
+            cover.hass.services.async_call.reset_mock()
+            await cover.async_stop_cover()
+            await _turns()
+
+        assert _taps(cover, "switch.button") == []
 
     @pytest.mark.asyncio
     async def test_finish_while_the_timeout_releases_the_button(self, make_cover):

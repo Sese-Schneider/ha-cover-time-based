@@ -363,11 +363,15 @@ class SwitchEchoMixin(_MixinBase):
         return None
 
     def _follow_unfinished_drive(
-        self, wait: FeedbackWait | None, limit: int | None
+        self,
+        wait: FeedbackWait | None,
+        limit: int | None,
+        since: float | None = None,
     ) -> None:
         """Track a motor that part of a given-up drive left running to ``limit``.
 
-        From now when no reports were awaited (``wait`` is None).
+        From its last report, or from ``since`` (monotonic) when no reports were
+        awaited (``wait`` is None).
         """
         if limit is None:
             return
@@ -378,18 +382,20 @@ class SwitchEchoMixin(_MixinBase):
         if self.travel_calc.current_position() is None:
             self.travel_calc.assume_position(100 - limit)
         self._last_command = SERVICE_OPEN_COVER if limit else SERVICE_CLOSE_COVER
+        self._note_travel_motor_driven(self._last_command)
         self._self_initiated_movement = True
         self.travel_calc.start_travel(
             limit,
             delay=self._travel_startup_delay or 0.0,
             base_monotonic=self._echo_anchor(wait.ons_seen[-1], wait.since)
             if wait is not None
-            else None,
+            else since,
         )
         if self.travel_calc.position_reached():
             # Settled now, not on the next tick: a stop held until the give-up
             # would press a motor already at rest.
             self._park_axis_at_limit(self.travel_calc, limit)
+            self._note_travel_motor_stop()
             self._last_command = None
             return
         self.start_auto_updater()

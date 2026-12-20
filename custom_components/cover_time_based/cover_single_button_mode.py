@@ -11,7 +11,10 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import time
 from asyncio import sleep
+
+from homeassistant.const import SERVICE_OPEN_COVER
 
 from .const import DIRECTION_CHANGE_DELAY
 from .cover_switch import SwitchCoverTimeBased
@@ -52,6 +55,8 @@ class SingleButtonModeCover(SwitchCoverTimeBased):
         self._planned_phases = [self._phase]
         # Whether the press that starts the motor the wanted way has been sent.
         self._confirming_press_sent = False
+        # When the last press was sent (monotonic).
+        self._pressed_at: float | None = None
         self._press_task: asyncio.Task | None = None
         self._settle_task: asyncio.Task | None = None
         # True only while a press's ON pulse is actually in flight (between
@@ -211,7 +216,11 @@ class SingleButtonModeCover(SwitchCoverTimeBased):
         limit = _LIMIT_WHILE_MOVING.get(self._phase)
         if limit is None:
             self.travel_calc.clear_position()
-        self._follow_unfinished_drive(None, limit)
+            if self._phase is Phase.STOPPED_AFTER_UP:
+                # The presses sent ran it up, though the drive was a Close.
+                self._note_travel_motor_driven(SERVICE_OPEN_COVER)
+                self._note_travel_motor_stop()
+        self._follow_unfinished_drive(None, limit, self._pressed_at)
 
     async def _supersede_active_press(self) -> None:
         """Cleanly end any in-flight press sequence before a new command.
@@ -310,6 +319,7 @@ class SingleButtonModeCover(SwitchCoverTimeBased):
                     stop=phase in (Phase.STOPPED_AFTER_UP, Phase.STOPPED_AFTER_DOWN),
                 )
                 self._phase = phase
+                self._pressed_at = time.monotonic()
                 self._press_active = True
                 await sleep(self._pulse_time)
                 await self._release_button()

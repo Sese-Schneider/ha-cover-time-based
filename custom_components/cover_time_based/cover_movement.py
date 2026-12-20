@@ -91,6 +91,10 @@ class MovementMixin(_MixinBase):
         # _release_displaced_tilt_motor.
         was_tilt_motor_move = self._moving_tilt_motor
         was_tilt_move = self._moving_tilt
+        if self._pending_tilt_target is not None:
+            # Not _revert_waiting_axis: a forced re-drive has assumed travel's
+            # start already.
+            self.tilt_calc.revert_assumed()
         await self._abandon_active_lifecycle()
         # Until travel takes over, a slat move this request leaves running
         # must still stop as a slat move, not as travel at an endpoint.
@@ -258,6 +262,15 @@ class MovementMixin(_MixinBase):
         # Capture before _abandon_active_lifecycle resets it — see
         # _stop_displaced_movement_for_tilt.
         was_tilt_motor_move = self._moving_tilt_motor
+        if self._pending_travel_target is not None:
+            self.travel_calc.revert_assumed()
+        elif (
+            self._pending_tilt_target is not None
+            and self.tilt_calc.current_position() == target
+        ):
+            # A forced re-drive assumes the opposite end, so this is the start
+            # of the tilt being replaced.
+            self.tilt_calc.revert_assumed()
         await self._abandon_active_lifecycle()
 
         closing = target == 0
@@ -441,6 +454,8 @@ class MovementMixin(_MixinBase):
         is exempt anyway. A new caller passing ``recalibrate=False`` gets that
         exemption too.
         """
+        # Before the re-drive decision, which goes by the real position.
+        self._revert_waiting_axis()
         plan = self._recalibration_plan(recalibrate, position, axis="travel")
         if plan is RecalibrationPlan.TWO_LEG:
             # Leg A always drives OPEN (the fully-open datum), so it only
@@ -814,6 +829,7 @@ class MovementMixin(_MixinBase):
         # motor being displaced must get an axis-aware stop, not a travel STOP
         # off a stale _last_command (#153) — see _stop_displaced_movement_for_tilt.
         was_tilt_motor_move = self._moving_tilt_motor
+        self._revert_waiting_axis()
         await self._abandon_active_lifecycle()
         current = self.tilt_calc.current_position()
         target = position

@@ -596,15 +596,24 @@ class MovementLifecycleMixin(_MixinBase):
 
         See _handle_stop for ``supersede``.
         """
-        # An axis waiting for the other motor to finish has not started either.
+        if self._cancel_startup_delay_task():
+            self._revert_assumed_positions()
+        self._revert_waiting_axis()
+        self._cancel_delay_task()
+        self._handle_stop(supersede=supersede)
+
+    def _revert_waiting_axis(self) -> None:
+        """Put back the assumed start of an axis still waiting for the other
+        motor to finish: it has not started.
+
+        Call before abandoning that wait and before the new move assumes a start
+        of its own, which this would undo.
+        """
         if (
-            self._cancel_startup_delay_task()
-            or self._pending_travel_target is not None
+            self._pending_travel_target is not None
             or self._pending_tilt_target is not None
         ):
             self._revert_assumed_positions()
-        self._cancel_delay_task()
-        self._handle_stop(supersede=supersede)
 
     async def _start_tilt_pre_step(
         self, tilt_target, travel_target, travel_command, restore_target
