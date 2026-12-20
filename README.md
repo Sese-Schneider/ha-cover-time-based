@@ -387,6 +387,14 @@ Some moves do not wait for confirmation: a separate tilt motor moving the slats
 to a safe position before the cover travels, or putting them back afterwards,
 and the short steps that a startup delay or minimum movement test makes.
 
+One known limit, in the two **Toggle** modes with a separate tilt motor: if you
+set a position while the tilt motor is still waiting for its relay to confirm,
+and then press stop before it has, the cover can start moving after the stop. It
+then runs to the end of its travel while its position stays unchanged. Wait for
+the slats to start moving before you set a position. If it does happen, let the
+cover reach the end, then correct the position with
+[`set_known_position`](#cover_time_basedset_known_position).
+
 Leave it **off** unless the position drifts on a cover whose relay responds
 slowly.
 
