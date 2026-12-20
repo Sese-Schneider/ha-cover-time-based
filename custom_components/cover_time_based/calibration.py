@@ -56,6 +56,7 @@ class CalibrationState:
     automation_task: Task | None = field(default=None, repr=False)
     # Waits for the driving relay's confirmation echo (wait_for_relay_feedback)
     # to re-baseline the timing stamp, so a calibrated time excludes the Zigbee
-    # round-trip the tracker also excludes at runtime.
+    # round-trip the tracker also excludes at runtime. Ends the calibration if
+    # the relay never confirms.
     feedback_task: Task | None = field(default=None, repr=False)
     uses_tilt_motor: bool = False

@@ -1068,11 +1068,9 @@ export function renderCalibration(card, calibrating) {
       }
       ${
         attrs.calibration_unconfirmed_relay
-          ? html`<ha-alert alert-type="warning" class="cal-unconfirmed"
-            >${card._t("calibration.unconfirmed", {
-              relay: attrs.calibration_unconfirmed_relay,
-            })}</ha-alert
-          >`
+          ? html`<div class="yaml-warning cal-unconfirmed">
+            ${card._t("calibration.unconfirmed", { relay: attrs.calibration_unconfirmed_relay })}
+          </div>`
           : ""
       }
     </div>

@@ -1028,8 +1028,10 @@ class MovementMixin(_MixinBase):
             # On tap hardware the stop waits the relay confirmation out, and
             # the confirmation runs the parked start: the move is then in
             # motion, and the caller's own in-motion direction-change block
-            # stops it, settles, and drives the other way. Only a start that is
-            # still parked afterwards is cancelled unrun and stopped here.
+            # stops it, settles, and drives the other way. If the relay never
+            # confirms, the move is given up and there is nothing to stop. Only
+            # a start that is still parked afterwards is cancelled unrun and
+            # stopped here.
             await self._await_confirmation_before_stop()
             if self._startup_delay_task and not self._startup_delay_task.done():
                 self._log(
@@ -1042,8 +1044,8 @@ class MovementMixin(_MixinBase):
                     await self._async_handle_command(SERVICE_STOP_COVER)
             else:
                 self._log(
-                    "_handle_pre_movement_checks :: direction change, the confirmed"
-                    " move is reversed in motion"
+                    "_handle_pre_movement_checks :: direction change, the parked"
+                    " start has ended (confirmed or given up)"
                 )
 
         return True, is_direction_change

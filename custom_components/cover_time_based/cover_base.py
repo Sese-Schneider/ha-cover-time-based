@@ -280,7 +280,7 @@ class CoverTimeBased(
         # an outstanding window (see _mark_switch_pending).
         self._pending_switch_deadlines = {}
         self._state_listener_unsubs = []
-        # Relay-feedback timing (wait_for_relay_feedback). Three short-lived
+        # Relay-feedback timing (wait_for_relay_feedback). Four short-lived
         # fields spanning one deferred move:
         #   _feedback_armed_entity — set by the _send_* that just energized a
         #     relay OFF->ON; read and cleared by _begin_movement to decide
@@ -296,10 +296,12 @@ class CoverTimeBased(
         #     echo the deferred move (or a feedback-timed calibration drive) is
         #     waiting on, and the future its confirming echo resolves. Live only
         #     while the wait is in flight.
+        #   _feedback_ons_seen — when each ON the awaited relay reported during
+        #     the wait was stamped. Reset by the next wait, so a give-up can
+        #     still read it.
         self._feedback_armed_entity: str | None = None
         self._feedback_wait_entity: str | None = None
         self._feedback_wait_future: asyncio.Future | None = None
-        # When each ON the awaited relay reported during the wait was stamped.
         self._feedback_ons_seen: list[float | None] = []
         # The relay that ended the last calibration by never confirming, for
         # the card to show until the next one starts.
@@ -1869,7 +1871,9 @@ class CoverTimeBased(
         begun, so the motor is departing and must get a real stop — settling it
         would let an endpoint self-stop skip swallow a motor leaving its limit.
         Cancelling the deferred start also stops a late relay confirmation from
-        restarting tracking after the motor is released.
+        restarting tracking after the motor is released. On tap hardware a
+        relay confirmation is waited out first; if it never comes there is
+        nothing to stop.
 
         External travel presses leave the independent tilt motor running, so
         ``_triggered_externally`` prevents echoing a stop to that motor, just as

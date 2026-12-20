@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.cover_time_based import (
     const,
@@ -19,7 +20,6 @@ from custom_components.cover_time_based import (
     cover_echo_filter,
     cover_single_button_mode,
 )
-from custom_components.cover_time_based.errors import RelayNotConfirmedError
 from custom_components.cover_time_based.single_button_cycle import Phase
 from tests.helpers import relay_calls, stub_switches
 from tests.test_relay_feedback import (
@@ -273,6 +273,24 @@ class TestLostCommand:
         )
         await _turns()
         assert cover.is_opening
+
+    @pytest.mark.asyncio
+    async def test_the_outcome_is_shown_and_saved_though_the_release_fails(
+        self, make_cover
+    ):
+        cover = _make(make_cover, "switch")
+        await cover.async_open_cover()
+        task = cover._startup_delay_task
+        cover.async_write_ha_state.reset_mock()
+        cover.hass.services.async_call.side_effect = HomeAssistantError("offline")
+        with patch.object(
+            cover, "_async_persist_position", new_callable=AsyncMock
+        ) as persist:
+            await asyncio.wait([task])
+
+        assert isinstance(task.exception(), HomeAssistantError)
+        cover.async_write_ha_state.assert_called()
+        persist.assert_awaited_once()
 
 
 class TestLateConfirmation:
@@ -824,6 +842,50 @@ class TestSingleButton:
             await _turns()
         assert cover.is_closing
 
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("lost", [False, True])
+    async def test_prompt_reports_start_tracking_only_at_the_last_press(
+        self, make_cover, lost
+    ):
+        """Every press is reported at once, so each ON finds nothing else
+        outstanding; only the third starts the motor the wanted way."""
+        cover = _button(make_cover, Phase.STOPPED_AFTER_DOWN, pulse_time=0.01)
+        moving = []
+        presses = 0
+        reports = []
+
+        async def report(on):
+            await _turns()
+            old, new = ("off", "on") if on else ("on", "off")
+            await cover._async_switch_state_changed(
+                _echo_event("switch.button", old, new, datetime.now(UTC))
+            )
+            await _turns()
+            if on:
+                moving.append(cover.is_closing)
+
+        async def relay(_domain, service, _data, *_args):
+            nonlocal presses
+            on = service == "turn_on"
+            presses += on
+            if not (lost and presses == 3):
+                reports.append(asyncio.ensure_future(report(on)))
+
+        cover.hass.services.async_call.side_effect = relay
+        with (
+            patch.object(cover_echo_filter, "RELAY_FEEDBACK_TIMEOUT", 0.1),
+            patch.object(cover_single_button_mode, "DIRECTION_CHANGE_DELAY", 0.02),
+        ):
+            await cover.async_close_cover()
+            await _until_given_up(cover)
+            if not lost:
+                assert moving == [False, False, True]
+                return
+
+        assert moving == [False, False]
+        assert cover.current_cover_position == 50
+        assert cover._phase is Phase.STOPPED_AFTER_UP
+
 
 class TestCalibration:
     async def _start(self, make_cover, mode="switch", attribute="travel_time_open"):
@@ -908,11 +970,31 @@ class TestCalibration:
         assert len(_taps(cover, "switch.open")) == 1
 
     @pytest.mark.asyncio
+    async def test_cancel_after_its_own_timeout_still_stops_the_motor(self, make_cover):
+        cover = _make(make_cover, "toggle", 0)
+        with patch.object(cover_echo_filter, "RELAY_FEEDBACK_TIMEOUT", 5):
+            await cover.start_calibration(attribute="travel_time_open", timeout=0.01)
+            await asyncio.sleep(0.03)
+            assert cover._calibration is not None
+            cover.hass.services.async_call.reset_mock()
+            cancel = asyncio.ensure_future(cover.stop_calibration(cancel=True))
+            await asyncio.sleep(0)
+            await _confirm(cover, "switch.open")
+            await cancel
+
+        assert len(_taps(cover, "switch.open")) == 1
+        assert cover.current_cover_position == 0
+
+    @pytest.mark.asyncio
     async def test_finish_during_the_wait_reports_no_time(self, make_cover):
         cover = await self._start(make_cover)
-        with pytest.raises(RelayNotConfirmedError, match=r"switch\.open"):
+        with pytest.raises(HomeAssistantError) as err:
             await cover.stop_calibration()
 
+        assert str(err.value) == (
+            "Calibration stopped: switch.open did not report that it switched on,"
+            " so nothing was measured"
+        )
         assert cover._calibration is None
         assert (
             cover.extra_state_attributes["calibration_unconfirmed_relay"]
@@ -940,3 +1022,71 @@ class TestCalibration:
 
         assert cover._calibration is None
         assert cover._phase is Phase.AT_CLOSED
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("mode", TOGGLE_MODES)
+    async def test_its_own_timeout_waits_for_a_lost_start(self, make_cover, mode):
+        cover = _make(make_cover, mode, 0)
+        await cover.start_calibration(attribute="travel_time_open", timeout=0.01)
+        cover.hass.services.async_call.reset_mock()
+        await asyncio.sleep(TIMEOUT * 3)
+
+        assert cover._calibration is None
+        assert cover.current_cover_position == 0
+        assert (
+            cover.extra_state_attributes["calibration_unconfirmed_relay"]
+            == "switch.open"
+        )
+        assert [c for c in relay_calls(cover) if c[0] == "turn_on"] == []
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("mode", TOGGLE_MODES)
+    async def test_its_own_timeout_carries_on_once_confirmed(self, make_cover, mode):
+        cover = _make(make_cover, mode, 0)
+        with patch.object(cover_echo_filter, "RELAY_FEEDBACK_TIMEOUT", 5):
+            await cover.start_calibration(attribute="travel_time_open", timeout=0.01)
+            cover.hass.services.async_call.reset_mock()
+            await asyncio.sleep(0.03)
+            assert cover._calibration is not None
+            assert cover.current_cover_position == 0
+            await _confirm(cover, "switch.open")
+
+        assert cover._calibration is None
+        assert "calibration_unconfirmed_relay" not in cover.extra_state_attributes
+        assert cover.current_cover_position == 100
+        assert [c for c in relay_calls(cover) if c[0] == "turn_on"] == []
+
+    @pytest.mark.asyncio
+    async def test_the_final_step_times_out_the_same_way(self, make_cover):
+        """Its automation task is still running when the relay is given up."""
+        cover = _make(make_cover, "toggle", 0, travel_startup_delay=1.5)
+        base = "custom_components.cover_time_based.calibration."
+        with (
+            patch(base + "CALIBRATION_STEP_PAUSE", 0.0),
+            patch(base + "CALIBRATION_OVERHEAD_STEPS", 0),
+        ):
+            await cover.start_calibration(
+                attribute="travel_startup_delay", timeout=0.01
+            )
+            automation = cover._calibration.automation_task
+            await asyncio.sleep(TIMEOUT * 4)
+
+        assert automation.done()
+        assert cover._calibration is None
+        assert cover._travel_startup_delay == 1.5
+        assert cover.current_cover_position == 0
+
+    @pytest.mark.asyncio
+    async def test_the_end_is_shown_though_the_release_fails(self, make_cover):
+        cover = await self._start(make_cover)
+        shown = []
+        cover.async_write_ha_state.side_effect = lambda: shown.append(
+            cover.extra_state_attributes
+        )
+        task = cover._calibration.feedback_task
+        cover.hass.services.async_call.side_effect = HomeAssistantError("offline")
+        await asyncio.wait([task])
+
+        assert isinstance(task.exception(), HomeAssistantError)
+        assert shown[-1]["calibration_unconfirmed_relay"] == "switch.open"
+        assert "calibration_active" not in shown[-1]

@@ -367,10 +367,16 @@ needs several, to be confirmed.
 
 If the relay has not reported within 12 seconds of the command (in **Single
 button** mode, of the last press), the command is taken as lost. The position
-stays where it was, and a warning naming the relay is written to the log. A
-relay that switches on later than that is treated like a press of the wall
-switch. A calibration test stops too, with a message on the card, because it
-would otherwise time a move that may not have happened.
+stays where it was, and a warning naming the relay is written to the log. In
+**Switch** mode the relay is also turned off, in case only its report was lost.
+A relay that switches on later than that is treated like a press of the wall
+switch, except in **Single button** mode, which does not follow the wall switch.
+A calibration test stops too, with a message on the card, because it would
+otherwise time a move that may not have happened.
+
+Some moves do not wait for confirmation: a separate tilt motor moving the slats
+to a safe position before the cover travels, or putting them back afterwards,
+and the short steps that a startup delay or minimum movement test makes.
 
 Leave it **off** unless the position drifts on a cover whose relay responds
 slowly.
@@ -389,7 +395,8 @@ slowly.
 > [Reverse on an opposite open/close](#reverse-on-an-opposite-openclose) off, an
 > open or close, or a position of 0% or 100% against the direction of travel,
 > only stops the cover, and a second command then drives it; on a cover with
-> tilt, an open or close only stops it.
+> tilt, an open or close only stops it. In **Switch** and **Pulse** mode a stop
+> is sent straight away, without waiting for the confirmation.
 
 #### Send stop signal at endpoints
 
@@ -753,12 +760,16 @@ Start a calibration test to measure a timing.
 | --- | --- |
 | `entity_id` | The cover entity. |
 | `attribute` | The timing to calibrate. |
-| `timeout` | Safety timeout in seconds. If `stop_calibration` has not been called by then the calibration ends: a latched relay is switched off, and a motor that stops itself at its limits is recorded at the limit it was driven to. |
+| `timeout` | Safety timeout in seconds. If `stop_calibration` has not been called by then the calibration ends: a latched relay is switched off, and a motor that stops itself at its limits is recorded at the limit it was driven to. If such a motor's relay has not yet confirmed the move, the calibration first waits for that, and records nothing if it never comes. |
 | `direction` | Direction to move, `open` or `close`. Auto-detected if not set. |
 
 ### `cover_time_based.stop_calibration`
 
-Stop a running calibration test and save the result.
+Stop a running calibration test and save the result. If you finish a test before
+the relay has confirmed the move (see
+[Wait for relay confirmation](#wait-for-relay-confirmation-before-tracking)), no
+timing is saved and the call fails, but the cover is still recorded at the limit
+it was driven to.
 
 | Field | Description |
 | --- | --- |

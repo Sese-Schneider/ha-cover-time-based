@@ -162,6 +162,7 @@ class CalibrationMixin(_MixinBase):
         (``started_at`` for a time test, ``continuous_start`` for the overhead
         test) to the confirmation, so the Zigbee round-trip is excluded from the
         measured time — the same delay the tracker now excludes at runtime.
+        If the relay never confirms, that wait ends the calibration.
         """
         entity_id = self._consume_feedback_arm()
         if entity_id is None or self._calibration is None:
@@ -205,8 +206,8 @@ class CalibrationMixin(_MixinBase):
         self._restore_calibration_startup_delay()
         self._calibration = None
         self._forget_unconfirmed_drive(entity_id)
-        await self._release_unconfirmed_relay(entity_id)
         self.async_write_ha_state()
+        await self._release_unconfirmed_relay(entity_id)
 
     def _note_calibration_unconfirmed(self, entity_id: str) -> None:
         assert self._calibration is not None
@@ -456,6 +457,17 @@ class CalibrationMixin(_MixinBase):
         assert self._calibration is not None
         try:
             await sleep(self._calibration.timeout)
+            feedback = self._calibration.feedback_task
+            if (
+                feedback is not None
+                and not feedback.done()
+                and (self._stop_is_a_tap or self._self_stops_at_endpoints())
+            ):
+                # The motor may never have started: it cannot be taken to have
+                # reached its limit, and a tap could start it. If the relay
+                # never confirms, the give-up cancels this task. Any other stop
+                # is safe now, and must not leave a latched relay on.
+                await asyncio.wait([feedback])
             _LOGGER.warning(
                 "Calibration timed out after %fs for attribute '%s'",
                 self._calibration.timeout,
@@ -520,7 +532,10 @@ class CalibrationMixin(_MixinBase):
         unconfirmed = None
         if cancel:
             # The stop may be a tap, which would start a motor whose start was
-            # lost; that start's own give-up then ends the calibration.
+            # lost; that start's own give-up then ends the calibration. The
+            # calibration's own timeout must not end it first, unstopped.
+            if self._calibration.timeout_task is not None:
+                self._calibration.timeout_task.cancel()
             await self._await_confirmation_before_stop()
             if self._calibration is None:
                 return {}
@@ -546,8 +561,9 @@ class CalibrationMixin(_MixinBase):
             self._note_travel_motor_stop()
 
             if unconfirmed is not None:
-                # The test is over, so the cover is at its endpoint, but when
-                # the motor started is unknown: there is no time to report.
+                # Finishing says the cover got to its endpoint, so that is
+                # recorded, but when the motor started is unknown: there is no
+                # time to report.
                 self._note_calibration_unconfirmed(unconfirmed)
                 self._clear_pending_switch(unconfirmed)
                 self._set_position_after_calibration(self._calibration)
@@ -569,7 +585,10 @@ class CalibrationMixin(_MixinBase):
 
         self.async_write_ha_state()
         if unconfirmed is not None:
-            raise RelayNotConfirmedError(unconfirmed)
+            raise HomeAssistantError(
+                f"Calibration stopped: {unconfirmed} did not report that it"
+                " switched on, so nothing was measured"
+            )
         return result
 
     def _calibration_endpoint(self, calibration=None) -> int | None:

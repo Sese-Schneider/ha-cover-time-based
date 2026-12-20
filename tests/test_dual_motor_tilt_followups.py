@@ -179,9 +179,9 @@ async def test_set_tilt_position_too_short_releases_running_tilt_motor(make_cove
 # _release_displaced_tilt_motor reads departure from ``tilt_calc.is_traveling()``
 # OR a still-pending deferred start. Under ``wait_for_relay_feedback`` the tilt
 # relay is commanded but tracking is parked on the ON echo, so is_traveling() is
-# False — yet the pending deferred start marks it departing, so it gets a real
-# tilt stop instead of the endpoint self-stop skip swallowing a motor that is
-# actually leaving its limit.
+# False. On toggle the release waits for that echo, which starts tracking, so
+# the motor reads as departing and gets a real tilt stop instead of the endpoint
+# self-stop skip.
 @pytest.mark.asyncio
 async def test_feedback_wait_tilt_at_endpoint_toggle_still_stops_displaced_motor(
     make_cover,

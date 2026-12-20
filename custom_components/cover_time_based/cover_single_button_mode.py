@@ -49,6 +49,8 @@ class SingleButtonModeCover(SwitchCoverTimeBased):
         self._phase = Phase.AT_CLOSED
         # The phase before the current press sequence, then after each press.
         self._planned_phases = [self._phase]
+        # Whether the press that starts the motor the wanted way has been sent.
+        self._confirming_press_sent = False
         self._press_task: asyncio.Task | None = None
         self._settle_task: asyncio.Task | None = None
         # True only while a press's ON pulse is actually in flight (between
@@ -110,8 +112,8 @@ class SingleButtonModeCover(SwitchCoverTimeBased):
         module (issue #105) reports its ON but never its OFF: only a lone press
         from a released button emits an edge; a multi-press plan's last press
         lands on an already-on entity and produces no echo, so it cannot be
-        confirmed and starts inline instead of stalling for the feedback
-        timeout (#273 follow-up (a)).
+        confirmed and starts inline instead of being given up as lost
+        (#273 follow-up (a)).
         """
         if self._relay_reports_off:
             return True
@@ -154,6 +156,7 @@ class SingleButtonModeCover(SwitchCoverTimeBased):
         )
         self._planned_phases = [self._phase, *phases]
         self._presses_to_confirm = len(phases)
+        self._confirming_press_sent = False
         self._confirming_press_delay = (len(phases) - 1) * (
             self._pulse_time + DIRECTION_CHANGE_DELAY
         )
@@ -161,6 +164,16 @@ class SingleButtonModeCover(SwitchCoverTimeBased):
             return
         self._press_task = self.hass.async_create_task(
             self._run_press_sequence(phases, armed=armed)
+        )
+
+    def _resolve_relay_feedback(self, entity_id, new_val, new_state) -> bool:
+        """Ignore the ON of a press before the one that starts the motor.
+
+        Later presses pre-count their echoes only as they are sent, so a
+        promptly reported earlier press leaves nothing else outstanding.
+        """
+        return self._confirming_press_sent and super()._resolve_relay_feedback(
+            entity_id, new_val, new_state
         )
 
     def _forget_unconfirmed_drive(self, entity_id) -> None:
@@ -256,6 +269,8 @@ class SingleButtonModeCover(SwitchCoverTimeBased):
                             if confirming
                             else window,
                         )
+                    # Before the call: the ON can be reported while it runs.
+                    self._confirming_press_sent = confirming
                 await self._call_service(
                     "homeassistant",
                     "turn_on",

@@ -371,9 +371,13 @@ class SwitchEchoMixin(_MixinBase):
         self._moving_tilt = False
         self._moving_tilt_motor = False
         self._forget_unconfirmed_drive(entity_id)
-        await self._release_unconfirmed_relay(entity_id)
         self.async_write_ha_state()
-        await self._async_persist_position()
+        try:
+            # Before any other await: a command let in ahead of the release
+            # could start a relay that the release then turns off.
+            await self._release_unconfirmed_relay(entity_id)
+        finally:
+            await self._async_persist_position()
 
     async def _neutralize_parked_move(self) -> None:
         """Park the tracker of a move whose start may still be deferred.
@@ -381,9 +385,11 @@ class SwitchEchoMixin(_MixinBase):
         On tap hardware the relay confirmation is waited out first, and the
         confirmation runs the parked start: what is neutralised is then a
         tracked move whose position holds the run up to the stop about to be
-        sent. Otherwise the start is cancelled unrun. The supersede inside is
-        a second epoch bump behind _abandon_active_lifecycle's; nothing
-        compares epochs by distance, so it is redundant but benign.
+        sent. If the relay never confirms, the move is given up and there is
+        nothing to stop. On other hardware the start is cancelled unrun. The
+        supersede inside is a second epoch bump behind
+        _abandon_active_lifecycle's; nothing compares epochs by distance, so it
+        is redundant but benign.
         """
         await self._await_confirmation_before_stop()
         self._neutralize_tracked_movement()

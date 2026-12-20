@@ -528,7 +528,7 @@ class TestRelayFeedbackCoupled:
 
 
 class TestRelayFeedbackGuards:
-    """Every guard degrades to today's inline command-fire start."""
+    """Guards that start inline without waiting, and the timeout that gives the move up."""
 
     @pytest.mark.asyncio
     async def test_silent_relay_times_out_without_starting(self, make_cover):

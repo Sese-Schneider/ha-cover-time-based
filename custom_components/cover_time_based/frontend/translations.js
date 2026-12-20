@@ -334,7 +334,7 @@ export const TRANSLATIONS = {
     "calibration.finish": "Concluir",
     "calibration.set_position_first": "Defina a posição para iniciar a calibração.",
     "calibration.unconfirmed":
-      "Calibração interrompida: {relay} não comunicou que tinha ligado, por isso nada foi medido.",
+      "Calibração interrompida: {relay} não reportou que ligou, por isso nada foi medido.",
     "controls.cover_label": "Estore",
     "controls.tilt_label": "Inclinação",
     "controls.open": "Abrir",
@@ -1688,7 +1688,7 @@ export const TRANSLATIONS = {
     "calibration.finish": "Finalitza",
     "calibration.set_position_first": "Estableix la posició per iniciar la calibració.",
     "calibration.unconfirmed":
-      "Calibració aturada: {relay} no ha informat que s'hagi encès, de manera que no s'ha mesurat res.",
+      "Calibració aturada: {relay} no ha informat que s'hagi activat, de manera que no s'ha mesurat res.",
     "controls.cover_label": "Persiana",
     "controls.tilt_label": "Inclinació",
     "controls.open": "Obre",
@@ -1880,7 +1880,7 @@ export const TRANSLATIONS = {
     "calibration.finish": "Dokončit",
     "calibration.set_position_first": "Nastavte pozici pro spuštění kalibrace.",
     "calibration.unconfirmed":
-      "Kalibrace zastavena: {relay} nenahlásil zapnutí, takže nebylo nic změřeno.",
+      "Kalibrace zastavena: {relay} nenahlásilo zapnutí, takže nebylo nic změřeno.",
     "controls.cover_label": "Roleta",
     "controls.tilt_label": "Náklon",
     "controls.open": "Otevřít",
@@ -2640,7 +2640,7 @@ export const TRANSLATIONS = {
     "calibration.finish": "Bitir",
     "calibration.set_position_first": "Kalibrasyonu başlatmak için konumu ayarlayın.",
     "calibration.unconfirmed":
-      "Kalibrasyon durduruldu: {relay} açıldığını bildirmedi, bu nedenle hiçbir şey ölçülmedi.",
+      "Kalibrasyon durduruldu: {relay} devreye girdiğini bildirmedi, bu nedenle hiçbir şey ölçülmedi.",
     "controls.cover_label": "Panjur",
     "controls.tilt_label": "Eğim",
     "controls.open": "Aç",

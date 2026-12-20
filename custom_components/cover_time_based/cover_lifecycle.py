@@ -551,7 +551,8 @@ class MovementLifecycleMixin(_MixinBase):
         call super), calibration start, a raw command and a direction change
         at a parked start (_neutralize_parked_move, which stops and returns
         rather than driving on, so it supersedes like a stop), and directly for
-        the known-position declarations.
+        the known-position declarations and the give-up of a move whose relay
+        never confirmed.
 
         Passive routes must pass ``supersede=False``: a wrapped cover reporting
         its settled position snaps via set_known_position, and a switch-mode
@@ -561,7 +562,8 @@ class MovementLifecycleMixin(_MixinBase):
         reversal has already cleared — and treating them as supersessions would
         silently drop the user's move, or freeze the tracker while the motor
         runs. So must the stop a reversal issues as its own prelude, which would
-        otherwise cancel the very movement it is starting.
+        otherwise cancel the very movement it is starting, and the give-up of an
+        unconfirmed move, which a reversal may be held behind.
 
         The caller has to say so because _triggered_externally cannot: it is
         ambient instance state held for the whole external call, settle gap
