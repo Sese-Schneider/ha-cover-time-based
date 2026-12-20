@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pre-push gate for ha-cover-time-based (Python integration + a static-ESM
-# frontend with node:test tests). Strategy: cheap lint first, then drift checks
+# frontend with Vitest tests). Strategy: cheap lint first, then drift checks
 # (i18n, docs), then the slower tests — and only for the areas whose files
 # actually changed in this push.
 #

@@ -1,10 +1,10 @@
 /**
  * Characterization tests for cover-time-based-card.js lifecycle & data-loading methods.
  *
- * IMPORTANT: defineHaStubs() is NOT called in this file. This keeps "ha-entity-picker"
- * unregistered so that the connectedCallback lazy-load branch (calling window.loadCardHelpers)
- * is exercised. Custom elements cannot be un-defined, so registering ha-entity-picker here
- * would prevent testing that branch for the rest of the file.
+ * IMPORTANT: defineHaStubs() is NOT called in this file, so "ha-entity-picker" is
+ * unregistered until the first test mounts a card; the default loadCardHelpers stub
+ * then registers it for the rest of the file. Custom elements cannot be un-defined, so
+ * the test of the lazy-load branch (calling window.loadCardHelpers) must stay first.
  *
  * Run: npm run test:fe -- tests/frontend/card_lifecycle.test.mjs
  */
@@ -26,7 +26,7 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 
 test("connectedCallback triggers loadCardHelpers when ha-entity-picker is unregistered", async () => {
-  // ha-entity-picker is NOT registered in this file (no defineHaStubs() call).
+  // Must stay first: ha-entity-picker is not registered until a card has mounted.
   // The card's connectedCallback should call window.loadCardHelpers().
   // setup.mjs wires window.loadCardHelpers as a vi.fn() spy before each test.
   const hass = makeHass();
@@ -284,4 +284,16 @@ test("updated(new Map()) returns undefined and does not throw", async () => {
   card = await mountCard(hass);
   const result = card.updated(new Map());
   expect(result).toBeUndefined();
+});
+
+// ---------------------------------------------------------------------------
+// Module registration
+// ---------------------------------------------------------------------------
+
+test("evaluating the module twice keeps one element and one card-picker entry", async () => {
+  const registered = customElements.get("cover-time-based-card");
+  vi.resetModules();
+  await import("../../custom_components/cover_time_based/frontend/cover-time-based-card.js");
+  expect(customElements.get("cover-time-based-card")).toBe(registered);
+  expect(window.customCards.filter((c) => c.type === "cover-time-based-card")).toHaveLength(1);
 });
