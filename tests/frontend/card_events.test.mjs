@@ -1,8 +1,7 @@
 /**
  * Characterization tests for cover-time-based-card.js event handlers.
  *
- * These tests LOCK IN the card's current behavior. The 4 source files under
- * custom_components/cover_time_based/frontend/ are off-limits for edits.
+ * These tests LOCK IN the card's current behavior.
  *
  * Run: npm run test:fe -- tests/frontend/card_events.test.mjs
  */
@@ -709,9 +708,11 @@ test("safe tilt position saves a value from 0 to 100 and ignores anything else",
   for (const bad of ["101", "-1", "abc", ""]) {
     expect(await savesAfter(hass, enter(bad))).toEqual([]);
   }
-  const saves = await savesAfter(hass, enter("40"));
-  expect(saves).toHaveLength(1);
-  expect(saves[0].safe_tilt_position).toBe(40);
+  for (const good of ["0", "40", "100"]) {
+    hass.callWS.mockClear();
+    const saves = await savesAfter(hass, enter(good));
+    expect(saves.map((msg) => msg.safe_tilt_position)).toEqual([Number(good)]);
+  }
 });
 
 test("the wrapped-cover picker offers other integrations' covers but not this one's", async () => {

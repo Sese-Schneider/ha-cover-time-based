@@ -1,8 +1,7 @@
 /**
  * Characterization tests for cover-time-based-card.js render methods.
  *
- * These tests LOCK IN the card's current render output. The 4 source files
- * under custom_components/cover_time_based/frontend/ are off-limits for edits.
+ * These tests LOCK IN the card's current render output.
  *
  * Run: npm run test:fe -- tests/frontend/card_render.test.mjs
  */

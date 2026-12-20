@@ -2,8 +2,7 @@
  * Characterization tests for cover-time-based-card.js calibration,
  * raw-command, and position-preset logic.
  *
- * These tests LOCK IN the card's current behavior. The 4 source files under
- * custom_components/cover_time_based/frontend/ are off-limits for edits.
+ * These tests LOCK IN the card's current behavior.
  *
  * ATTRIBUTE_TO_CONFIG (module-level map, ~L385 in card source):
  *   travel_time_close  → "travel_time_close"

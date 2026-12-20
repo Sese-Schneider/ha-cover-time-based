@@ -1,8 +1,7 @@
 /**
  * Characterization tests for cover-time-based-card.js autosave + save-failure revert logic.
  *
- * Tests lock in CURRENT behavior and must PASS. Source files under
- * custom_components/cover_time_based/frontend/ are read-only.
+ * These tests LOCK IN the card's current behavior.
  *
  * Key behaviors characterized here:
  *   - _autoSave strips entry_id from _config and sends update_config

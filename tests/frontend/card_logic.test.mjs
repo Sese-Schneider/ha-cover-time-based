@@ -1,8 +1,7 @@
 /**
  * Characterization tests for cover-time-based-card.js pure & derived-state methods.
  *
- * These tests LOCK IN the card's current behavior. The 4 source files under
- * custom_components/cover_time_based/frontend/ are off-limits for edits.
+ * These tests LOCK IN the card's current behavior.
  *
  * Run: npm run test:fe -- tests/frontend/card_logic.test.mjs
  */

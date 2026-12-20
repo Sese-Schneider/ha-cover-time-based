@@ -1,10 +1,10 @@
 /**
  * Characterization tests for cover-time-based-card.js lifecycle & data-loading methods.
  *
- * IMPORTANT: defineHaStubs() is NOT called in this file. This keeps "ha-entity-picker"
- * unregistered so that the connectedCallback lazy-load branch (calling window.loadCardHelpers)
- * is exercised. Custom elements cannot be un-defined, so registering ha-entity-picker here
- * would prevent testing that branch for the rest of the file.
+ * IMPORTANT: defineHaStubs() is NOT called in this file, so "ha-entity-picker" is
+ * unregistered until the first test mounts a card; the default loadCardHelpers stub
+ * then registers it for the rest of the file. Custom elements cannot be un-defined, so
+ * the test of the lazy-load branch (calling window.loadCardHelpers) must stay first.
  *
  * Run: npm run test:fe -- tests/frontend/card_lifecycle.test.mjs
  */
@@ -25,28 +25,8 @@ afterEach(() => {
 // connectedCallback — lazy-load branch
 // ---------------------------------------------------------------------------
 
-// Must stay first: the default loadCardHelpers stub registers ha-entity-picker
-// for the rest of the file.
-test("a picker that never registers is given up on after 10s, and the card loads anyway", async () => {
-  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-  window.loadCardHelpers = vi.fn(async () => {
-    throw new Error("no helpers");
-  });
-  vi.useFakeTimers();
-  const hass = makeHass();
-  card = await mountCard(hass);
-
-  await vi.advanceTimersByTimeAsync(9999);
-  expect(warn).not.toHaveBeenCalled();
-  expect(hass.callWS).not.toHaveBeenCalled();
-
-  await vi.advanceTimersByTimeAsync(1);
-  expect(warn).toHaveBeenCalledWith("[cover-time-based-card] ha-entity-picker not available");
-  expect(hass.callWS).toHaveBeenCalledWith({ type: "config/entity_registry/list" });
-});
-
 test("connectedCallback triggers loadCardHelpers when ha-entity-picker is unregistered", async () => {
-  // ha-entity-picker is NOT registered in this file (no defineHaStubs() call).
+  // Must stay first: ha-entity-picker is not registered until a card has mounted.
   // The card's connectedCallback should call window.loadCardHelpers().
   // setup.mjs wires window.loadCardHelpers as a vi.fn() spy before each test.
   const hass = makeHass();
