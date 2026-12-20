@@ -276,19 +276,21 @@ class MovementLifecycleMixin(_MixinBase):
             )
         )
 
-    async def _tilt_settle(self) -> None:
+    async def _tilt_settle(self, *, departing: bool = False) -> None:
         """Stop the dedicated tilt motor at the end of a tilt-motor movement.
 
         Mirrors the travel endpoint logic: at the tilt endpoints (0%/100%) the
         tilt motor self-stops on its own limit, so the stop is skipped (and for
         toggle a re-pulse would restart it) — except on hardware that does not
-        self-stop. Mid-tilt always stops.
+        self-stop. Mid-tilt always stops, and so does a motor ``departing`` from
+        an endpoint its tracker still reads.
         """
         current_tilt = (
             self.tilt_calc.current_position() if self._has_tilt_support() else None
         )
         if (
-            current_tilt is not None
+            not departing
+            and current_tilt is not None
             and current_tilt in (0, 100)
             and self._self_stops_at_endpoints()
         ):
@@ -549,7 +551,8 @@ class MovementLifecycleMixin(_MixinBase):
         call super), calibration start, a raw command and a direction change
         at a parked start (_neutralize_parked_move, which stops and returns
         rather than driving on, so it supersedes like a stop), and directly for
-        the known-position declarations.
+        the known-position declarations and the give-up of a move whose relay
+        never confirmed.
 
         Passive routes must pass ``supersede=False``: a wrapped cover reporting
         its settled position snaps via set_known_position, and a switch-mode
@@ -559,7 +562,8 @@ class MovementLifecycleMixin(_MixinBase):
         reversal has already cleared — and treating them as supersessions would
         silently drop the user's move, or freeze the tracker while the motor
         runs. So must the stop a reversal issues as its own prelude, which would
-        otherwise cancel the very movement it is starting.
+        otherwise cancel the very movement it is starting, and the give-up of an
+        unconfirmed move, which a reversal may be held behind.
 
         The caller has to say so because _triggered_externally cannot: it is
         ambient instance state held for the whole external call, settle gap
@@ -592,9 +596,24 @@ class MovementLifecycleMixin(_MixinBase):
 
         See _handle_stop for ``supersede``.
         """
-        self._cancel_startup_delay_task()
+        if self._cancel_startup_delay_task():
+            self._revert_assumed_positions()
+        self._revert_waiting_axis()
         self._cancel_delay_task()
         self._handle_stop(supersede=supersede)
+
+    def _revert_waiting_axis(self) -> None:
+        """Put back the assumed start of an axis still waiting for the other
+        motor to finish: it has not started.
+
+        Call before abandoning that wait and before the new move assumes a start
+        of its own, which this would undo.
+        """
+        if (
+            self._pending_travel_target is not None
+            or self._pending_tilt_target is not None
+        ):
+            self._revert_assumed_positions()
 
     async def _start_tilt_pre_step(
         self, tilt_target, travel_target, travel_command, restore_target

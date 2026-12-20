@@ -17,7 +17,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from tests.helpers import stub_switches
+from tests.helpers import stub_switches, waiting_on
 
 
 def _echo_event(entity_id, old, new, last_changed=None):
@@ -92,7 +92,7 @@ async def test_user_stop_during_parked_reversal_is_honored(make_cover):
     cover.travel_calc.set_position(50)
     await cover.async_open_cover()
     await asyncio.sleep(0)
-    assert cover._feedback_wait_entity == "switch.open"
+    assert waiting_on(cover) == "switch.open"
     assert cover._startup_delay_task is not None
     cover.hass.services.async_call.reset_mock()
 
@@ -101,7 +101,7 @@ async def test_user_stop_during_parked_reversal_is_honored(make_cover):
     for _ in range(5):
         await asyncio.sleep(0)
     # Still parked on the same wait — the reversal has not driven anything yet.
-    assert cover._feedback_wait_entity == "switch.open"
+    assert waiting_on(cover) == "switch.open"
 
     # The user stop arrives DURING the parked window.
     stop = asyncio.ensure_future(cover.async_stop_cover())
@@ -121,7 +121,7 @@ async def test_user_stop_during_parked_reversal_is_honored(make_cover):
     assert cover._last_command is None
     assert cover.travel_calc.is_traveling() is False
     assert cover.travel_calc.current_position() == 50
-    assert cover._feedback_wait_entity is None
+    assert waiting_on(cover) is None
 
 
 # ---------------------------------------------------------------------------
@@ -186,10 +186,10 @@ async def test_abandon_of_parked_pre_step_sends_no_ungated_tap(make_cover):
     await asyncio.sleep(0)
 
     # A travel pre-step is parked on the driving relay's feedback wait.
-    assert cover._feedback_wait_entity == "switch.close"
+    assert waiting_on(cover) == "switch.close"
     assert cover._startup_delay_task is not None
     assert cover._pending_tilt_target == 100
-    parked_relay = cover._feedback_wait_entity
+    parked_relay = waiting_on(cover)
 
     cover.hass.services.async_call.reset_mock()
 

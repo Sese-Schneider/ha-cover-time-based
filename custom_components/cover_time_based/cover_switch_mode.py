@@ -83,6 +83,13 @@ class SwitchModeCover(SwitchCoverTimeBased):
                 {"entity_id": entity_id},
             )
 
+    async def _release_unconfirmed_relay(self, entity_id) -> None:
+        """Turn the latched relay off: nothing else will once the move is gone."""
+        if entity_id in (self._tilt_open_switch_id, self._tilt_close_switch_id):
+            await self._send_tilt_stop()
+        else:
+            await self._send_travel_stop()
+
     async def _settle_external_endpoint(self) -> None:
         """De-energize the latched relay at the end of an externally-triggered move.
 

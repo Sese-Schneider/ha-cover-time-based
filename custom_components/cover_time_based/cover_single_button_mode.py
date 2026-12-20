@@ -11,10 +11,14 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import time
 from asyncio import sleep
+
+from homeassistant.const import SERVICE_OPEN_COVER
 
 from .const import DIRECTION_CHANGE_DELAY
 from .cover_switch import SwitchCoverTimeBased
+from .feedback_wait import FeedbackWait
 from .single_button_cycle import Action, Phase, plan
 
 # The phase a self-stopping motor is in once it has reached a travel limit.
@@ -47,6 +51,12 @@ class SingleButtonModeCover(SwitchCoverTimeBased):
         # OFF echo arrives — see _release_button and _run_press_sequence.
         self._relay_reports_off = relay_reports_off
         self._phase = Phase.AT_CLOSED
+        # The phase before the current press sequence, then after each press.
+        self._planned_phases = [self._phase]
+        # Whether the press that starts the motor the wanted way has been sent.
+        self._confirming_press_sent = False
+        # When the last press was sent (monotonic).
+        self._pressed_at: float | None = None
         self._press_task: asyncio.Task | None = None
         self._settle_task: asyncio.Task | None = None
         # True only while a press's ON pulse is actually in flight (between
@@ -108,8 +118,8 @@ class SingleButtonModeCover(SwitchCoverTimeBased):
         module (issue #105) reports its ON but never its OFF: only a lone press
         from a released button emits an edge; a multi-press plan's last press
         lands on an already-on entity and produces no echo, so it cannot be
-        confirmed and starts inline instead of stalling for the feedback
-        timeout (#273 follow-up (a)).
+        confirmed and starts inline instead of being given up as lost
+        (#273 follow-up (a)).
         """
         if self._relay_reports_off:
             return True
@@ -150,11 +160,67 @@ class SingleButtonModeCover(SwitchCoverTimeBased):
             and self._can_confirm_press(phases)
             and self._arm_relay_feedback(self._open_switch_entity_id)
         )
+        self._planned_phases = [self._phase, *phases]
+        self._confirming_press_sent = False
         if self._removed:
             return
         self._press_task = self.hass.async_create_task(
             self._run_press_sequence(phases, armed=armed)
         )
+
+    def _open_feedback_wait(self, entity_id) -> FeedbackWait:
+        """Allow for the presses sent before the one that starts the motor."""
+        wait = super()._open_feedback_wait(entity_id)
+        wait.presses = len(self._planned_phases) - 1
+        wait.timeout += (wait.presses - 1) * (self._pulse_time + DIRECTION_CHANGE_DELAY)
+        return wait
+
+    def _resolve_relay_feedback(self, entity_id, new_val, new_state) -> bool:
+        """Ignore the ON of a press before the one that starts the motor.
+
+        Later presses pre-count their echoes only as they are sent, so a
+        promptly reported earlier press leaves nothing else outstanding.
+        """
+        return self._confirming_press_sent and super()._resolve_relay_feedback(
+            entity_id, new_val, new_state
+        )
+
+    def _forget_unconfirmed_drive(self, wait) -> int | None:
+        """Also take the phase back to the presses the button reported.
+
+        Which of them were reported does not matter: each press delivered moves
+        the cycle on by one, and the last may have been one that starts the
+        motor.
+        """
+        super()._forget_unconfirmed_drive(wait)
+        self._phase = self._planned_phases[min(len(wait.ons_seen), wait.presses)]
+        return _LIMIT_WHILE_MOVING.get(self._phase) if wait.ons_seen else None
+
+    async def _release_unconfirmed_relay(self, entity_id) -> None:
+        """Send none of the presses left: they belong to a drive given up."""
+        await self._abort_press_plan()
+
+    def _set_position_after_calibration(
+        self, calibration, measured: float | None = None
+    ) -> None:
+        """Go by the phase if the test ended before the presses were all sent.
+
+        The motor is then stopped part-way, or running the other way. Not when
+        the button failed to confirm: the phase is then in doubt too.
+        """
+        closing = self._calibration_endpoint(calibration) == 0
+        action = Action.CLOSE if closing else Action.OPEN
+        if self._calibration_unconfirmed_relay or not plan(self._phase, action):
+            super()._set_position_after_calibration(calibration, measured)
+            return
+        limit = _LIMIT_WHILE_MOVING.get(self._phase)
+        if limit is None:
+            self.travel_calc.clear_position()
+            if self._phase is Phase.STOPPED_AFTER_UP:
+                # The presses sent ran it up, though the drive was a Close.
+                self._note_travel_motor_driven(SERVICE_OPEN_COVER)
+                self._note_travel_motor_stop()
+        self._follow_unfinished_drive(None, limit, self._pressed_at)
 
     async def _supersede_active_press(self) -> None:
         """Cleanly end any in-flight press sequence before a new command.
@@ -244,6 +310,8 @@ class SingleButtonModeCover(SwitchCoverTimeBased):
                             if confirming
                             else window,
                         )
+                    # Before the call: the ON can be reported while it runs.
+                    self._confirming_press_sent = confirming
                 await self._call_service(
                     "homeassistant",
                     "turn_on",
@@ -251,6 +319,7 @@ class SingleButtonModeCover(SwitchCoverTimeBased):
                     stop=phase in (Phase.STOPPED_AFTER_UP, Phase.STOPPED_AFTER_DOWN),
                 )
                 self._phase = phase
+                self._pressed_at = time.monotonic()
                 self._press_active = True
                 await sleep(self._pulse_time)
                 await self._release_button()
@@ -413,6 +482,8 @@ class SingleButtonModeCover(SwitchCoverTimeBased):
         phase = _PHASE_AT_ENDPOINT.get(position)
         if phase is not None:
             self._phase = phase
+            # A drive given up later must not undo what was declared.
+            self._planned_phases = [phase] * len(self._planned_phases)
 
     # --- persistence -----------------------------------------------------
     def _extra_persist_data(self) -> dict:

@@ -292,3 +292,60 @@ class TestOnStop:
 
     def test_defaults_to_none(self):
         assert TravelCalculator(travel_time_down=10, travel_time_up=10).on_stop is None
+
+
+class TestAssumedPosition:
+    """A start a move is timed from, undone if the move never begins."""
+
+    @pytest.fixture
+    def calc(self, mock_time):
+        calc = TravelCalculator(travel_time_down=10, travel_time_up=10)
+        calc.set_position(40)
+        return calc
+
+    def test_revert_goes_back_to_the_real_position(self, calc):
+        calc.assume_position(100)
+        assert calc.current_position() == 100
+        calc.revert_assumed()
+        assert calc.current_position() == 40
+        assert not calc.is_traveling()
+
+    def test_revert_goes_back_to_unknown(self, mock_time):
+        calc = TravelCalculator(travel_time_down=10, travel_time_up=10)
+        calc.assume_position(0)
+        calc.revert_assumed()
+        assert calc.current_position() is None
+
+    def test_assuming_twice_keeps_the_first_real_position(self, calc):
+        calc.assume_position(100)
+        calc.assume_position(0)
+        calc.revert_assumed()
+        assert calc.current_position() == 40
+
+    def test_a_started_move_is_not_reverted(self, calc, mock_time):
+        calc.assume_position(100)
+        calc.start_travel(0)
+        mock_time.monotonic.return_value += 5
+        calc.revert_assumed()
+        assert calc.current_position() == 50
+
+    @pytest.mark.parametrize("method", ["set_position", "update_position"])
+    def test_a_position_learned_since_is_not_reverted(self, calc, method):
+        calc.assume_position(100)
+        getattr(calc, method)(70)
+        calc.revert_assumed()
+        assert calc.current_position() == 70
+
+    def test_clearing_the_position_is_not_reverted(self, calc):
+        calc.assume_position(100)
+        calc.clear_position()
+        calc.revert_assumed()
+        assert calc.current_position() is None
+
+    def test_a_snapshot_carries_the_assumption(self, calc):
+        calc.assume_position(100)
+        snapshot = calc.snapshot()
+        calc.set_position(70)
+        calc.restore(snapshot)
+        calc.revert_assumed()
+        assert calc.current_position() == 40

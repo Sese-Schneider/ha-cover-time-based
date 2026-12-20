@@ -4,6 +4,16 @@
 
 - **New translation: Turkish** ([#337](https://github.com/Sese-Schneider/ha-cover-time-based/issues/337)).
 
+### Fixes
+
+- **With "Wait for relay confirmation before tracking" on, a command that never reaches the relay no longer moves the position** ([#231](https://github.com/Sese-Schneider/ha-cover-time-based/issues/231)). If the relay did not report switching on, the cover was tracked as moving anyway. Now, after 12 seconds without a report, the position stays where it was and a warning naming the relay is logged. A stop sent meanwhile no longer starts the motor in the Toggle and Single button modes, and pressing the wall switch straight afterwards is no longer ignored in the modes that follow it. A calibration test stops with a message instead of timing a move that may not have happened. Reloading the cover before the relay reports, as saving the card does, also keeps the position; in the Toggle and Single button modes, and in Pulse mode with **Send stop signal at endpoints** off, it was saved as fully open or closed.
+- **Stopping a move before it starts no longer changes the position** ([#343](https://github.com/Sese-Schneider/ha-cover-time-based/pull/343)). With **Travel startup delay** or relay confirmation on, or while a separate tilt motor was still moving out of the way, stopping a cover that was waiting to start could leave it shown at the opposite end, if its position was unknown or it was being sent to a limit it was already at. A tilt command that cancelled the waiting move could do the same.
+- **In Single button mode, a reversal is now tracked from the press that starts the motor the other way** ([#343](https://github.com/Sese-Schneider/ha-cover-time-based/pull/343)). With relay confirmation on, the first press of the reversal could count as the confirmation, so the position started moving too early.
+- **In the Toggle modes, a separate tilt motor is now stopped properly if you interrupt it as it starts** ([#343](https://github.com/Sese-Schneider/ha-cover-time-based/pull/343)). With **Tilt startup delay** or relay confirmation on, a stop sent just as the slats left fully open or fully closed never reached the tilt motor, and moving the cover the other way could start the cover's own motor instead.
+- **In Pulse mode, reversing a separate tilt motor that was waiting to start no longer sends a stop to the cover's own motor** ([#343](https://github.com/Sese-Schneider/ha-cover-time-based/pull/343)). On a motor with a favourite position, that stop could send the cover there.
+- **In Single button mode, finishing a calibration test just after cancelling it no longer leaves the motor running** ([#343](https://github.com/Sese-Schneider/ha-cover-time-based/pull/343)). If the cancel had not pressed the button to stop yet, that press was dropped and a timing was saved.
+- **In Single button mode, the motor no longer starts again by itself after a calibration is finished early or a press is lost** ([#343](https://github.com/Sese-Schneider/ha-cover-time-based/pull/343)). Finishing a calibration test before all its presses had been sent let the rest go out and, with relay confirmation on, a stop could be pressed after the cover had already reached its limit.
+
 ## 4.16.0 (2026-12-06)
 
 ### Features

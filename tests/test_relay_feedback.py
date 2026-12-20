@@ -29,7 +29,12 @@ from custom_components.cover_time_based import (
 from custom_components.cover_time_based.calibration import CalibrationState
 from custom_components.cover_time_based.cover import CONTROL_MODE_SINGLE_BUTTON
 from custom_components.cover_time_based.single_button_cycle import Phase
-from tests.helpers import FakeClock, single_button_sleep_patch, stub_switches
+from tests.helpers import (
+    FakeClock,
+    single_button_sleep_patch,
+    stub_switches,
+    waiting_on,
+)
 
 # A fixed, timezone-aware moment used as the relay echo's ``last_changed``.
 FIXED_ECHO = datetime(2026, 1, 1, 12, 0, 0, tzinfo=UTC)
@@ -71,12 +76,7 @@ def _taps(cover, entity_id):
 
 def _parked(cover, entity_id):
     """Whether a feedback wait on ``entity_id`` is still unresolved."""
-    future = cover._feedback_wait_future
-    return (
-        cover._feedback_wait_entity == entity_id
-        and future is not None
-        and not future.done()
-    )
+    return waiting_on(cover) == entity_id and not cover._feedback_wait.future.done()
 
 
 async def _turns(n=5):
@@ -128,7 +128,7 @@ async def _park_open(make_cover, control_mode="toggle", position=0, **kwargs):
     cover.travel_calc.set_position(position)
     await cover.async_open_cover()
     await asyncio.sleep(0)
-    assert cover._feedback_wait_entity == "switch.open"
+    assert waiting_on(cover) == "switch.open"
     cover.hass.services.async_call.reset_mock()
     return cover
 
@@ -166,7 +166,7 @@ class TestRelayFeedbackStart:
             assert cover.travel_calc.is_traveling() is False
             assert cover.travel_calc.current_position() == 0
             assert cover._startup_delay_task is not None
-            assert cover._feedback_wait_entity == "switch.open"
+            assert waiting_on(cover) == "switch.open"
 
             # The relay confirms it switched on.
             echo_time = datetime.now(UTC)
@@ -180,7 +180,7 @@ class TestRelayFeedbackStart:
         assert cover.travel_calc._last_known_position_timestamp == pytest.approx(
             _expected_anchor(echo_time), abs=0.05
         )
-        assert cover._feedback_wait_entity is None
+        assert waiting_on(cover) is None
 
     @pytest.mark.asyncio
     async def test_echo_anchor_is_converted_to_monotonic(
@@ -285,7 +285,7 @@ class TestRelayFeedbackStart:
             await cover.async_set_cover_position(position=60)
             await asyncio.sleep(0)
             assert cover.travel_calc.is_traveling() is False
-            assert cover._feedback_wait_entity == "switch.open"
+            assert waiting_on(cover) == "switch.open"
 
             echo_time = datetime.now(UTC)
             await cover._async_switch_state_changed(
@@ -313,7 +313,7 @@ class TestRelayFeedbackStart:
             await asyncio.sleep(0)
 
         assert cover.travel_calc.is_traveling() is True
-        assert cover._feedback_wait_entity is None
+        assert waiting_on(cover) is None
         assert cover._startup_delay_task is None
 
 
@@ -333,7 +333,7 @@ class TestRelayFeedbackTilt:
 
             # Parked on the tilt relay, not travel.
             assert cover.tilt_calc.is_traveling() is False
-            assert cover._feedback_wait_entity == "switch.tilt_open"
+            assert waiting_on(cover) == "switch.tilt_open"
             assert cover._startup_delay_task is not None
 
             echo_time = datetime.now(UTC)
@@ -363,7 +363,9 @@ class TestRelayFeedbackCalibration:
         clock = {"t": 1000.0}
         fake_time = MagicMock()
         fake_time.monotonic = lambda: clock["t"]
+        fake_time.time = FIXED_ECHO.timestamp  # the echo is reported at once
         with (
+            patch.object(cover_echo_filter, "time", fake_time),
             patch(
                 "custom_components.cover_time_based.cover_calibration.time", fake_time
             ),
@@ -375,7 +377,7 @@ class TestRelayFeedbackCalibration:
             await asyncio.sleep(0)  # let the feedback wait arm
             # Normalise the construction baseline to "now".
             cover._calibration.started_at = clock["t"]
-            assert cover._feedback_wait_entity == "switch.close"
+            assert waiting_on(cover) == "switch.close"
 
             # Relay only confirms 3s later (cold mesh).
             clock["t"] = 1003.0
@@ -414,7 +416,7 @@ class TestRelayFeedbackCalibration:
             await asyncio.sleep(0)
             cover._calibration.started_at = clock["t"]
             # No feedback wait is armed.
-            assert cover._feedback_wait_entity is None
+            assert waiting_on(cover) is None
 
             clock["t"] = 1003.0
             await cover._async_switch_state_changed(
@@ -444,8 +446,10 @@ class TestRelayFeedbackCalibration:
         clock = {"t": 1000.0}
         fake_time = MagicMock()
         fake_time.monotonic = lambda: clock["t"]
+        fake_time.time = FIXED_ECHO.timestamp  # the echo is reported at once
         try:
             with (
+                patch.object(cover_echo_filter, "time", fake_time),
                 patch(
                     "custom_components.cover_time_based.cover_calibration.time",
                     fake_time,
@@ -456,7 +460,7 @@ class TestRelayFeedbackCalibration:
                 await cover._calibration_drive(SERVICE_OPEN_COVER)
                 cover._arm_calibration_feedback_timing("continuous_start")
                 await asyncio.sleep(0)
-                assert cover._feedback_wait_entity == "switch.open"
+                assert waiting_on(cover) == "switch.open"
 
                 clock["t"] = 1002.0
                 await cover._async_switch_state_changed(
@@ -480,7 +484,9 @@ class TestRelayFeedbackCalibrationUnmarkedEdge:
         cover = make_cover(control_mode="toggle", wait_for_relay_feedback=True)
         stub_switches(cover)
         cover._calibration = CalibrationState(attribute="travel_time_open", timeout=600)
-        wait = asyncio.ensure_future(cover._wait_for_relay_echo("switch.open", 5))
+        wait = asyncio.ensure_future(
+            cover._wait_for_relay_echo(cover._open_feedback_wait("switch.open"))
+        )
         await asyncio.sleep(0)
         assert _parked(cover, "switch.open")
         assert cover._pending_switch.get("switch.open", 0) == 0
@@ -528,37 +534,27 @@ class TestRelayFeedbackCoupled:
 
 
 class TestRelayFeedbackGuards:
-    """Every guard degrades to today's inline command-fire start."""
+    """Guards that start inline without waiting, and the timeout that gives the move up."""
 
     @pytest.mark.asyncio
-    async def test_silent_relay_times_out_to_a_command_anchored_start(self, make_cover):
+    async def test_silent_relay_times_out_without_starting(self, make_cover):
         cover = make_cover(wait_for_relay_feedback=True)
         stub_switches(cover)
         cover.travel_calc.set_position(0)
 
         with (
-            patch.object(cover_echo_filter, "RELAY_FEEDBACK_TIMEOUT", 0.2),
+            patch.object(cover_echo_filter, "RELAY_FEEDBACK_TIMEOUT", 0.05),
             patch.object(cover, "async_write_ha_state"),
         ):
-            t0 = time.monotonic()
             await cover.async_open_cover()
             await asyncio.sleep(0)
             assert cover.travel_calc.is_traveling() is False  # parked
-            # No echo ever arrives; the wait times out and tracking starts,
-            # backdated to the command.
-            await asyncio.sleep(0.25)
+            await asyncio.sleep(0.1)
 
-        assert cover.travel_calc.is_traveling() is True
-        assert cover._feedback_wait_entity is None
+        assert cover.travel_calc.is_traveling() is False
+        assert cover.travel_calc.current_position() == 0
+        assert waiting_on(cover) is None
         assert cover._startup_delay_task is None
-        # The fallback anchors on the command, not on the moment the wait gave
-        # up: a relay whose ON report was dropped has been running since the
-        # command. The tolerance only has to stay well inside the patched 0.2s
-        # timeout that separates the two anchors, so it is loose enough to
-        # survive a loaded CI runner.
-        assert cover.travel_calc._last_known_position_timestamp == pytest.approx(
-            t0, abs=0.05
-        )
 
     @pytest.mark.asyncio
     async def test_optimistic_switch_starts_inline(self, make_cover):
@@ -572,7 +568,7 @@ class TestRelayFeedbackGuards:
 
         # Optimistic switch confirms nothing — do not wait on its echo.
         assert cover.travel_calc.is_traveling() is True
-        assert cover._feedback_wait_entity is None
+        assert waiting_on(cover) is None
 
     @pytest.mark.asyncio
     async def test_suppress_redrive_ignores_stale_feedback_arm(self, make_cover):
@@ -590,7 +586,7 @@ class TestRelayFeedbackGuards:
 
         # Cleared at funnel entry; the redrive tracks inline, not parked.
         assert cover.travel_calc.is_traveling() is True
-        assert cover._feedback_wait_entity is None
+        assert waiting_on(cover) is None
 
     @pytest.mark.asyncio
     async def test_travel_leg_after_tilt_pre_step_does_not_inherit_tilt_arm(
@@ -623,7 +619,7 @@ class TestRelayFeedbackGuards:
 
         # Travel already running: no ON echo is coming, so it starts inline. The
         # move must NOT be parked on the stranded tilt relay's echo.
-        assert cover._feedback_wait_entity != "switch.tilt_close"
+        assert waiting_on(cover) != "switch.tilt_close"
         assert cover.travel_calc.is_traveling() is True
 
     @pytest.mark.asyncio
@@ -639,7 +635,7 @@ class TestRelayFeedbackGuards:
         # Relay already energized: the motor is already running, so waiting for
         # an ON echo that will never come would be wrong.
         assert cover.travel_calc.is_traveling() is True
-        assert cover._feedback_wait_entity is None
+        assert waiting_on(cover) is None
 
     @pytest.mark.asyncio
     async def test_external_press_starts_inline(self, make_cover):
@@ -657,7 +653,7 @@ class TestRelayFeedbackGuards:
 
         assert cover._last_command is not None
         assert cover.travel_calc.is_traveling() is True
-        assert cover._feedback_wait_entity is None
+        assert waiting_on(cover) is None
 
     @pytest.mark.asyncio
     async def test_reverse_during_wait_cancels_wait_and_stops(self, make_cover):
@@ -677,7 +673,7 @@ class TestRelayFeedbackGuards:
             await asyncio.sleep(0)
 
         # The parked open is abandoned and the motor stopped; no tracking begins.
-        assert cover._feedback_wait_entity is None
+        assert waiting_on(cover) is None
         assert cover.travel_calc.is_traveling() is False
         assert cover._last_command is None
         # A STOP (turn_off both relays) was sent for the reversal.
@@ -704,7 +700,7 @@ class TestRelayFeedbackGuards:
             await asyncio.sleep(0)
 
         assert cover._startup_delay_task is None
-        assert cover._feedback_wait_entity is None
+        assert waiting_on(cover) is None
         assert cover.travel_calc.is_traveling() is False
 
     @pytest.mark.asyncio
@@ -728,11 +724,7 @@ class TestRelayFeedbackGuards:
         assert open_calls, "open relay should have been marked pending"
         assert (
             open_calls[0].kwargs.get("timeout")
-            == cover_echo_filter.RELAY_FEEDBACK_PENDING_TIMEOUT
-        )
-        assert (
-            cover_echo_filter.RELAY_FEEDBACK_PENDING_TIMEOUT
-            > cover_echo_filter.RELAY_FEEDBACK_TIMEOUT
+            == cover_echo_filter.RELAY_FEEDBACK_TIMEOUT
         )
 
 
@@ -764,7 +756,7 @@ class TestRelayFeedbackToggleMode:
             # Pulse fired, but tracking is parked on the relay's ON edge.
             assert cover.travel_calc.is_traveling() is False
             assert cover.travel_calc.current_position() == 0
-            assert cover._feedback_wait_entity == "switch.open"
+            assert waiting_on(cover) == "switch.open"
 
             echo_time = datetime.now(UTC)
             await cover._async_switch_state_changed(
@@ -776,7 +768,7 @@ class TestRelayFeedbackToggleMode:
         assert cover.travel_calc._last_known_position_timestamp == pytest.approx(
             _expected_anchor(echo_time), abs=0.05
         )
-        assert cover._feedback_wait_entity is None
+        assert waiting_on(cover) is None
 
     @pytest.mark.asyncio
     async def test_disabled_starts_tracking_immediately(self, make_cover):
@@ -794,7 +786,7 @@ class TestRelayFeedbackToggleMode:
             await asyncio.sleep(0)
 
         assert cover.travel_calc.is_traveling() is True
-        assert cover._feedback_wait_entity is None
+        assert waiting_on(cover) is None
         assert cover._startup_delay_task is None
 
     @pytest.mark.asyncio
@@ -817,7 +809,7 @@ class TestRelayFeedbackToggleMode:
             await asyncio.sleep(0)
 
             assert cover.tilt_calc.is_traveling() is False
-            assert cover._feedback_wait_entity == "switch.tilt_open"
+            assert waiting_on(cover) == "switch.tilt_open"
 
             echo_time = datetime.now(UTC)
             await cover._async_switch_state_changed(
@@ -848,7 +840,7 @@ class TestRelayFeedbackToggleMode:
             await asyncio.sleep(0)
 
         assert cover.travel_calc.is_traveling() is True
-        assert cover._feedback_wait_entity is None
+        assert waiting_on(cover) is None
         assert cover._startup_delay_task is None
 
     @pytest.mark.asyncio
@@ -868,7 +860,7 @@ class TestRelayFeedbackToggleMode:
             await asyncio.sleep(0)
 
             assert cover.travel_calc.is_traveling() is False
-            assert cover._feedback_wait_entity == "switch.open"
+            assert waiting_on(cover) == "switch.open"
 
             # The release echo (on->off) is not the confirmation.
             echo_time = datetime.now(UTC)
@@ -908,7 +900,7 @@ class TestRelayFeedbackToggleMode:
         assert open_calls, "open relay should have been marked pending"
         assert (
             open_calls[0].kwargs.get("timeout")
-            == cover_echo_filter.RELAY_FEEDBACK_PENDING_TIMEOUT
+            == cover_echo_filter.RELAY_FEEDBACK_TIMEOUT
         )
 
 
@@ -966,7 +958,7 @@ class TestRelayFeedbackToggleStop:
     @pytest.mark.asyncio
     async def test_stop_gives_up_waiting_after_the_timeout(self, make_cover):
         """Opts out of the parked fixture: the shortened timeout has to bound
-        the move's own wait too, so its fallback start runs before the stop."""
+        the move's own wait too, so the move is given up before the stop."""
         cover = make_cover(
             control_mode="toggle",
             wait_for_relay_feedback=True,
@@ -985,11 +977,10 @@ class TestRelayFeedbackToggleStop:
             cover.hass.services.async_call.reset_mock()
             await cover.async_stop_cover()
 
-        assert len(_taps(cover, "switch.open")) == 1
-        # The silent relay's wait was not merely abandoned: its command-fire
-        # fallback started tracking, so the stop lands on a tracked move.
+        # The motor never started, and a tap would start it.
+        assert len(_taps(cover, "switch.open")) == 0
         assert cover._startup_delay_task is None
-        assert cover.travel_calc.current_position() > 0
+        assert cover.travel_calc.current_position() == 0
 
     @pytest.mark.asyncio
     async def test_external_stop_does_not_wait_for_the_echo(self, parked_toggle_cover):
@@ -1016,7 +1007,7 @@ class TestRelayFeedbackToggleStop:
             _echo_event("switch.open", "off", "on", datetime.now(UTC))
         )
         await asyncio.sleep(0)
-        assert cover._feedback_wait_future is None
+        assert cover._feedback_wait is None
 
         stop = asyncio.ensure_future(cover.async_stop_cover())
         await asyncio.sleep(0)
@@ -1054,21 +1045,6 @@ class TestRelayFeedbackToggleStop:
         assert traveling_at_cancel == [True]
         assert len(_taps(cover, "switch.open")) == 1
 
-    @pytest.mark.asyncio
-    async def test_an_orphaned_wait_is_released_by_the_backstop(self, make_cover):
-        """A future with no owner has nobody to time it out, so the deferral's
-        own timeout has to end the wait rather than block the stop forever."""
-        cover = make_cover(control_mode="toggle", wait_for_relay_feedback=True)
-        cover._feedback_wait_entity = "switch.open"
-        orphan = asyncio.get_running_loop().create_future()
-        cover._feedback_wait_future = orphan
-
-        with patch.object(cover_echo_filter, "RELAY_FEEDBACK_TIMEOUT", 0.05):
-            await asyncio.wait_for(cover._await_confirmation_before_stop(), 1.0)
-
-        # Passive: the wait gives up on the future, it does not cancel it.
-        assert not orphan.done()
-
 
 class TestRelayFeedbackToggleOppositeMode:
     """Toggle-opposite shares ToggleBaseCover's send path, so the same arming
@@ -1090,7 +1066,7 @@ class TestRelayFeedbackToggleOppositeMode:
             await asyncio.sleep(0)
 
             assert cover.travel_calc.is_traveling() is False
-            assert cover._feedback_wait_entity == "switch.open"
+            assert waiting_on(cover) == "switch.open"
 
             echo_time = datetime.now(UTC)
             await cover._async_switch_state_changed(
@@ -1128,7 +1104,7 @@ class TestRelayFeedbackPulseMode:
 
             assert cover.travel_calc.is_traveling() is False
             assert cover.travel_calc.current_position() == 0
-            assert cover._feedback_wait_entity == "switch.open"
+            assert waiting_on(cover) == "switch.open"
 
             echo_time = datetime.now(UTC)
             await cover._async_switch_state_changed(
@@ -1140,7 +1116,7 @@ class TestRelayFeedbackPulseMode:
         assert cover.travel_calc._last_known_position_timestamp == pytest.approx(
             _expected_anchor(echo_time), abs=0.05
         )
-        assert cover._feedback_wait_entity is None
+        assert waiting_on(cover) is None
 
     @pytest.mark.asyncio
     async def test_disabled_starts_tracking_immediately(self, make_cover):
@@ -1159,7 +1135,7 @@ class TestRelayFeedbackPulseMode:
             await asyncio.sleep(0)
 
         assert cover.travel_calc.is_traveling() is True
-        assert cover._feedback_wait_entity is None
+        assert waiting_on(cover) is None
         assert cover._startup_delay_task is None
 
     @pytest.mark.asyncio
@@ -1184,7 +1160,7 @@ class TestRelayFeedbackPulseMode:
             await asyncio.sleep(0)
 
             assert cover.tilt_calc.is_traveling() is False
-            assert cover._feedback_wait_entity == "switch.tilt_open"
+            assert waiting_on(cover) == "switch.tilt_open"
 
             echo_time = datetime.now(UTC)
             await cover._async_switch_state_changed(
@@ -1214,7 +1190,7 @@ class TestRelayFeedbackPulseMode:
             await asyncio.sleep(0)
 
         assert cover.travel_calc.is_traveling() is True
-        assert cover._feedback_wait_entity is None
+        assert waiting_on(cover) is None
 
     @pytest.mark.asyncio
     async def test_armed_relay_gets_extended_pending_window(self, make_cover):
@@ -1239,7 +1215,7 @@ class TestRelayFeedbackPulseMode:
         assert open_calls, "open relay should have been marked pending"
         assert (
             open_calls[0].kwargs.get("timeout")
-            == cover_echo_filter.RELAY_FEEDBACK_PENDING_TIMEOUT
+            == cover_echo_filter.RELAY_FEEDBACK_TIMEOUT
         )
 
     @pytest.mark.asyncio
@@ -1382,10 +1358,14 @@ class TestRelayFeedbackWaitSlot:
     async def test_cancelled_wait_does_not_clear_the_new_wait(self, make_cover):
         cover = make_cover(wait_for_relay_feedback=True)
         stub_switches(cover)
-        first = asyncio.ensure_future(cover._wait_for_relay_echo("switch.open", 5))
+        first = asyncio.ensure_future(
+            cover._wait_for_relay_echo(cover._open_feedback_wait("switch.open"))
+        )
         await asyncio.sleep(0)  # first registers its slot
         first.cancel()
-        second = asyncio.ensure_future(cover._wait_for_relay_echo("switch.close", 5))
+        second = asyncio.ensure_future(
+            cover._wait_for_relay_echo(cover._open_feedback_wait("switch.close"))
+        )
         await asyncio.sleep(0)  # second registers; first's finally runs
         await asyncio.sleep(0)
         assert _parked(cover, "switch.close")
@@ -1401,11 +1381,10 @@ class TestRelayFeedbackWaitSlot:
         stub_switches(cover)
 
         def _park(entity_id):
+            wait = cover._open_feedback_wait(entity_id)
             return cover.hass.async_create_task(
                 cover._run_deferred_start(
-                    lambda: cover._await_relay_confirmation(
-                        entity_id, time.monotonic()
-                    ),
+                    lambda: cover._await_relay_confirmation(wait),
                     MagicMock(),
                     startup_delay=0.0,
                 )
@@ -1433,17 +1412,17 @@ class TestRelayFeedbackWaitSlot:
             with patch.object(cover, "async_write_ha_state"):
                 await cover._calibration_drive(SERVICE_OPEN_COVER)
                 cover._arm_calibration_feedback_timing("started_at")
-                first = cover._calibration.feedback_task
+                first = cover._calibration.feedback_wait.task
                 assert first is not None
                 await cover._calibration_drive(SERVICE_OPEN_COVER)
                 cover._arm_calibration_feedback_timing("continuous_start")
                 await asyncio.sleep(0)
                 await asyncio.sleep(0)
             assert first.cancelled()
-            second = cover._calibration.feedback_task
+            second = cover._calibration.feedback_wait.task
             assert second is not None
             assert second is not first and not second.done()
-            assert cover._feedback_wait_entity == "switch.open"
+            assert waiting_on(cover) == "switch.open"
             second.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await second
@@ -1498,7 +1477,7 @@ class TestSingleButtonFeedback:
         ):
             await cover.async_open_cover()
             await asyncio.sleep(0)  # press lands; feedback wait parked
-            assert cover._feedback_wait_entity == "switch.button"
+            assert waiting_on(cover) == "switch.button"
 
             stop = asyncio.ensure_future(cover.async_stop_cover())
             await _turns()
@@ -1682,7 +1661,7 @@ class TestRelayFeedbackToggleReversal:
         # stop were counted: the close starts from there, not from 50.
         assert cover.travel_calc.current_position() > 50
         assert cover._last_command == SERVICE_CLOSE_COVER
-        assert cover._feedback_wait_entity == "switch.close"
+        assert waiting_on(cover) == "switch.close"
 
     @pytest.mark.asyncio
     async def test_opposite_button_reversal_holds_the_stop_tap_until_the_echo(
@@ -1754,7 +1733,7 @@ class TestRelayFeedbackToggleReversal:
         assert cover.travel_calc.current_position() > 50
         assert cover._last_command is None
         assert cover._startup_delay_task is None
-        assert cover._feedback_wait_entity is None
+        assert waiting_on(cover) is None
 
     @pytest.mark.asyncio
     async def test_tilt_reversal_holds_the_tilt_stop_tap_until_the_echo(
@@ -1769,7 +1748,7 @@ class TestRelayFeedbackToggleReversal:
         cover.tilt_calc.set_position(50)
         await cover.async_open_cover_tilt()
         await asyncio.sleep(0)
-        assert cover._feedback_wait_entity == "switch.tilt_open"
+        assert waiting_on(cover) == "switch.tilt_open"
         cover.hass.services.async_call.reset_mock()
 
         reversal = asyncio.ensure_future(cover.async_close_cover_tilt())
@@ -1814,8 +1793,8 @@ class TestRelayFeedbackToggleReversal:
 
     @pytest.mark.asyncio
     async def test_reversal_proceeds_after_the_timeout(self, make_cover):
-        """A silent relay must not hold the reversal for ever: the move's own
-        timeout fallback runs, and the reversal proceeds behind it."""
+        """A silent relay must not hold the reversal for ever: the move is given
+        up, and the reversal drives without a stop tap for it."""
         cover = _make_stubbed(
             make_cover, control_mode="toggle", travel_time_open=10, travel_time_close=10
         )
@@ -1830,7 +1809,6 @@ class TestRelayFeedbackToggleReversal:
             await asyncio.wait_for(cover.set_position(20), 1.0)
 
         assert cover.hass.services.async_call.call_args_list == [
-            _ha("turn_on", "switch.open"),
             _ha("turn_off", "switch.open"),
             _ha("turn_on", "switch.close"),
         ]
@@ -1850,7 +1828,7 @@ class TestRelayFeedbackToggleReversal:
         ):
             await cover.async_open_cover()
             await _turns()
-            assert cover._feedback_wait_entity == "switch.button"
+            assert waiting_on(cover) == "switch.button"
             cover.hass.services.async_call.reset_mock()
 
             reversal = asyncio.ensure_future(cover.set_position(20))
@@ -1917,7 +1895,7 @@ class TestRelayFeedbackSameRelayEchoes:
         # Stop tap, release of the open relay, drive tap: the drive is parked
         # on the close relay's confirmation.
         assert len(_taps(cover, "switch.close")) == 2
-        assert cover._feedback_wait_entity == "switch.close"
+        assert waiting_on(cover) == "switch.close"
 
         # The stop tap's ON and self-release OFF arrive only now.
         stop_echo = datetime.fromtimestamp(clock.time() - 3, UTC)
@@ -1994,7 +1972,7 @@ class TestRelayFeedbackSameRelayEchoes:
             await _turns()
         # Both presses are out; the move is parked on the button's confirmation.
         assert len(_taps(cover, "switch.button")) == 2
-        assert cover._feedback_wait_entity == "switch.button"
+        assert waiting_on(cover) == "switch.button"
 
         # The stop press's echoes arrive late, after the drive press.
         stop_echo = datetime.fromtimestamp(clock.time() - 3, UTC)
@@ -2025,8 +2003,7 @@ class TestRelayFeedbackSameRelayEchoes:
     async def test_single_button_that_never_reports_off_stays_parked(self, make_cover):
         """The count is exact, by design: a button reporting its ON but never
         its OFF leaves a mark per press outstanding, so a multi-press plan's
-        confirming ON is not taken and the move starts on the timeout fallback.
-        A single press still confirms (its ON leaves only its own OFF)."""
+        confirming ON is taken only when the wait ends. A single press still confirms (its ON leaves only its own OFF)."""
         cover = _stub(
             _make_single_button(make_cover, travel_time_open=10, travel_time_close=10)
         )
@@ -2116,17 +2093,21 @@ class TestRelayFeedbackWallClockSteps:
         what clears the slot.
         """
         cover = make_cover()
-        first = asyncio.create_task(cover._wait_for_relay_echo("switch.open", 5))
+        first = asyncio.create_task(
+            cover._wait_for_relay_echo(cover._open_feedback_wait("switch.open"))
+        )
         await asyncio.sleep(0)
-        second = asyncio.create_task(cover._wait_for_relay_echo("switch.close", 5))
+        second = asyncio.create_task(
+            cover._wait_for_relay_echo(cover._open_feedback_wait("switch.close"))
+        )
         await asyncio.sleep(0)
-        second_future = cover._feedback_wait_future
+        second_wait = cover._feedback_wait
 
         first.cancel()
         with pytest.raises(asyncio.CancelledError):
             await first
-        assert cover._feedback_wait_future is second_future
+        assert cover._feedback_wait is second_wait
 
-        second_future.set_result(None)
+        second_wait.future.set_result(None)
         assert await second is None
-        assert cover._feedback_wait_future is None
+        assert cover._feedback_wait is None

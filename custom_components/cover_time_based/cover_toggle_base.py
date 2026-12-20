@@ -374,6 +374,7 @@ class ToggleBaseCover(SwitchCoverTimeBased):
             tilt_axis_reported=tilt_axis_reported,
         )
         travel_was_moving = self.travel_calc.is_traveling()
+        tilt_departing = self._tilt_motor_is_departing()
         self._neutralize_tracked_movement(supersede=supersede)
         if self._tilt_strategy is not None:
             self._tilt_strategy.snap_trackers_to_physical(
@@ -414,7 +415,7 @@ class ToggleBaseCover(SwitchCoverTimeBased):
             self._note_travel_motor_stop()
         if stop_tilt:
             # See CoverTimeBased.async_stop_cover — endpoint-safe teardown.
-            await self._tilt_settle()
+            await self._tilt_settle(departing=tilt_departing)
         self._moving_tilt_motor = False
         self._moving_tilt = False
         self._last_command = None
@@ -433,6 +434,11 @@ class ToggleBaseCover(SwitchCoverTimeBased):
         (audit finding B4, a #153-class phantom pulse).
         """
         self._last_tilt_direction = None
+
+    def _forget_unconfirmed_drive(self, wait) -> int | None:
+        if wait.entity_id in (self._tilt_open_switch_id, self._tilt_close_switch_id):
+            self._last_tilt_direction = None
+        return super()._forget_unconfirmed_drive(wait)
 
     # --- Stale-reappearance guard ---
 

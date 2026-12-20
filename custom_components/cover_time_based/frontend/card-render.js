@@ -1060,6 +1060,13 @@ export function renderCalibration(card, calibrating) {
             ${card._getCalibrationHint()}
           </div>`
       }
+      ${
+        attrs.calibration_unconfirmed_relay
+          ? html`<div class="yaml-warning cal-unconfirmed">
+            ${card._t("calibration.unconfirmed", { relay: attrs.calibration_unconfirmed_relay })}
+          </div>`
+          : ""
+      }
     </div>
   `;
 }

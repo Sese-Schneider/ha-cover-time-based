@@ -5,6 +5,10 @@ from __future__ import annotations
 import time
 from asyncio import Task
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .feedback_wait import FeedbackWait
 
 CALIBRATION_STEP_PAUSE = 2.0
 CALIBRATION_OVERHEAD_STEPS = 8
@@ -54,8 +58,14 @@ class CalibrationState:
     saved_startup_delay: float | None = None
     timeout_task: Task | None = field(default=None, repr=False)
     automation_task: Task | None = field(default=None, repr=False)
+    # A stop has taken over ending this test. Its motor stop can take a while
+    # (single button rests before pressing): a Finish let in meanwhile would
+    # record the limit and drop that press, and a Cancel would press without
+    # the rest.
+    ending: bool = False
     # Waits for the driving relay's confirmation echo (wait_for_relay_feedback)
     # to re-baseline the timing stamp, so a calibrated time excludes the Zigbee
-    # round-trip the tracker also excludes at runtime.
-    feedback_task: Task | None = field(default=None, repr=False)
+    # round-trip the tracker also excludes at runtime. Ends the calibration if
+    # the relay never confirms.
+    feedback_wait: FeedbackWait | None = field(default=None, repr=False)
     uses_tilt_motor: bool = False

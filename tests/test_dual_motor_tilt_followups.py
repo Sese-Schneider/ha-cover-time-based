@@ -10,6 +10,7 @@ tests/test_cover_toggle_opposite_mode.py.
 
 import asyncio
 import logging
+from datetime import UTC, datetime
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -20,6 +21,7 @@ from custom_components.cover_time_based.cover import (
     CONTROL_MODE_TOGGLE,
 )
 from tests.helpers import FakeClock, relay_calls, stub_switches
+from tests.test_relay_feedback import _echo_event
 
 DUAL = {
     "tilt_time_close": 5.0,
@@ -177,9 +179,9 @@ async def test_set_tilt_position_too_short_releases_running_tilt_motor(make_cove
 # _release_displaced_tilt_motor reads departure from ``tilt_calc.is_traveling()``
 # OR a still-pending deferred start. Under ``wait_for_relay_feedback`` the tilt
 # relay is commanded but tracking is parked on the ON echo, so is_traveling() is
-# False — yet the pending deferred start marks it departing, so it gets a real
-# tilt stop instead of the endpoint self-stop skip swallowing a motor that is
-# actually leaving its limit.
+# False. On toggle the release waits for that echo, which starts tracking, so
+# the motor reads as departing and gets a real tilt stop instead of the endpoint
+# self-stop skip.
 @pytest.mark.asyncio
 async def test_feedback_wait_tilt_at_endpoint_toggle_still_stops_displaced_motor(
     make_cover,
@@ -206,8 +208,15 @@ async def test_feedback_wait_tilt_at_endpoint_toggle_still_stops_displaced_motor
         n = len(cover.hass.services.async_call.call_args_list)
         # Travel command to the current position (already at 50): set_position
         # takes its ``target == current`` branch, which DOES call
-        # _release_displaced_tilt_motor — exercising the release itself.
-        await cover.set_position(50)
+        # _release_displaced_tilt_motor — exercising the release itself. Its
+        # tap waits for the relay to confirm the motor is running.
+        held = asyncio.ensure_future(cover.set_position(50))
+        await asyncio.sleep(0)
+        assert _tilt_switch_calls(cover, n) == []
+        await cover._async_switch_state_changed(
+            _echo_event("switch.tilt_close", "off", "on", datetime.now(UTC))
+        )
+        await asyncio.wait_for(held, 1)
 
     tilt_calls = _tilt_switch_calls(cover, n)
     # Toggle stop re-pulses the last tilt direction -> a turn_on on tilt_close.
