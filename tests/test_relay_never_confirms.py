@@ -550,6 +550,34 @@ class TestConfirmedTiltMotorIsStopped:
         assert cover.current_cover_tilt_position is None
         assert cover.current_cover_position is None
 
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("mode", TOGGLE_MODES)
+    async def test_a_stop_as_the_slat_close_after_travel_starts(self, make_cover, mode):
+        cover = _stub(
+            make_cover(
+                control_mode=mode,
+                tilt_mode="dual_motor",
+                tilt_open_switch="switch.tilt_open",
+                tilt_close_switch="switch.tilt_close",
+                tilt_time_open=3,
+                tilt_time_close=3,
+                travel_time_close=0.05,
+            )
+        )
+        cover.travel_calc.set_position(50)
+        cover.tilt_calc.set_position(100)
+        await cover.async_close_cover()
+        await asyncio.sleep(0.1)
+        await cover.auto_stop_if_necessary()
+        assert cover._tilt_restore_active
+        assert cover.tilt_calc.current_position() == 100
+        cover.hass.services.async_call.reset_mock()
+        await cover.async_stop_cover()
+
+        assert [c for c in relay_calls(cover) if c[0] == "turn_on"] == [
+            ("turn_on", TILT_STOP_TAP[mode])
+        ]
+
 
 class TestReportsOutOfTheOrdinary:
     @pytest.mark.asyncio
