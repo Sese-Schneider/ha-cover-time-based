@@ -176,10 +176,18 @@ class SingleButtonModeCover(SwitchCoverTimeBased):
             entity_id, new_val, new_state
         )
 
-    def _forget_unconfirmed_drive(self, entity_id) -> None:
-        """Also take the phase back to the presses the button reported."""
-        super()._forget_unconfirmed_drive(entity_id)
-        self._phase = self._planned_phases[len(self._feedback_ons_seen)]
+    def _forget_unconfirmed_drive(self, wait) -> None:
+        """Also take the phase back to the presses the button reported.
+
+        Which of them were reported does not matter: each press delivered moves
+        the cycle on by one.
+        """
+        super()._forget_unconfirmed_drive(wait)
+        self._phase = self._planned_phases[len(wait.ons_seen)]
+
+    def _limit_still_run_to(self, wait) -> int | None:
+        """The last press reported may have been one that starts the motor."""
+        return _LIMIT_WHILE_MOVING.get(self._phase) if wait.ons_seen else None
 
     async def _supersede_active_press(self) -> None:
         """Cleanly end any in-flight press sequence before a new command.

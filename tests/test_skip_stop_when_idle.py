@@ -177,7 +177,7 @@ class TestSkipStopWhenIdle:
         cover.travel_calc.set_position(100)
         await cover.async_close_cover()
         await asyncio.sleep(0)
-        assert cover._feedback_wait_entity is not None  # parked on the echo
+        assert cover._feedback_wait is not None  # parked on the echo
         assert not cover.travel_calc.is_traveling()
 
         with patch.object(cover, "_send_stop", new_callable=AsyncMock) as send_stop:

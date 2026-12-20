@@ -127,3 +127,30 @@ async def test_a_wall_press_just_after_giving_up_is_followed(
     assert cover.is_opening
     await cover.async_stop_cover()
     await asyncio.sleep(0.15)
+
+
+@pytest.mark.parametrize("mode", ["switch", "toggle", "toggle_opposite", "pulse"])
+async def test_a_report_after_a_reload_is_followed(hass, make_cover, relays, mode):
+    """The reload saves the position unchanged; the late report then moves it."""
+    cover = await make_cover(control_mode=mode)
+    relays.dropping = True
+    await hass.services.async_call(
+        "cover", "open_cover", {"entity_id": COVER}, blocking=True
+    )
+    assert ("turn_on", OPEN) in relays.sent
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    reloaded = next(
+        e for e in hass.data[DATA_INSTANCES]["cover"].entities if e.entity_id == COVER
+    )
+    assert reloaded is not cover
+    assert reloaded.current_cover_position == 50
+
+    relays.dropping = False
+    await relays.press(OPEN)
+    await hass.async_block_till_done()
+
+    assert reloaded.is_opening
+    await reloaded.async_stop_cover()
+    await asyncio.sleep(0.15)

@@ -922,15 +922,15 @@ async def test_removal_at_pending_travel_start_releases_travel_relay(make_cover)
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mode", ["toggle", "toggle_opposite", "pulse"])
 @pytest.mark.parametrize("defer", ["startup", "feedback"])
-async def test_deferred_inline_tilt_removal_does_not_save_old_tilt(
+async def test_deferred_inline_tilt_removal_saves_where_the_slats_will_be(
     make_cover, _mock_position_store, defer, mode
 ):
     """A shared-motor tilt still deferred at removal owns the tilt axis.
 
-    Startup delay and relay-feedback wait both leave both trackers idle while
-    the relay is already energised. On hardware that stops itself the motor
-    runs on to its tilt limit, so recording the pre-move tilt would hand the
-    replacement a position the slats have already left.
+    During a startup delay the relay is energised: on hardware that stops
+    itself the motor runs on to its tilt limit, so recording the pre-move tilt
+    would hand the replacement a position the slats have already left. While
+    the relay has not confirmed, the slats are taken not to have moved (#231).
     """
     cover = _inline_cover(
         make_cover,
@@ -952,7 +952,10 @@ async def test_deferred_inline_tilt_removal_does_not_save_old_tilt(
         await cover.async_will_remove_from_hass()
 
     data = _mock_position_store.async_save.await_args.args[1]
-    assert data.get("tilt_position") in (None, 100), data
+    if defer == "feedback":
+        assert data == {"position": 50, "tilt_position": 20}
+    else:
+        assert data.get("tilt_position") in (None, 100), data
 
 
 @pytest.mark.asyncio

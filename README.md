@@ -374,6 +374,15 @@ switch, except in **Single button** mode, which does not follow the wall switch.
 A calibration test stops too, with a message on the card, because it would
 otherwise time a move that may not have happened.
 
+In **Single button** mode a reversal can need several presses, and only some of
+them may be reported. If the last one reported leaves the motor running, even the
+wrong way, the position follows it to the end of its travel.
+
+If Home Assistant restarts or the cover is reloaded (saving the card does this)
+before the relay reports, the position is also kept as it was. A report that
+arrives afterwards is followed like a press of the wall switch, except in
+**Single button** mode.
+
 Some moves do not wait for confirmation: a separate tilt motor moving the slats
 to a safe position before the cover travels, or putting them back afterwards,
 and the short steps that a startup delay or minimum movement test makes.

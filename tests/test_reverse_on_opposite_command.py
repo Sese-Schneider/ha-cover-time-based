@@ -15,7 +15,12 @@ import pytest
 from custom_components.cover_time_based.cover_single_button_mode import (
     SingleButtonModeCover,
 )
-from tests.helpers import relay_calls, single_button_sleep_patch, stub_switches
+from tests.helpers import (
+    relay_calls,
+    single_button_sleep_patch,
+    stub_switches,
+    waiting_on,
+)
 
 
 async def _moving(cover, command, start):
@@ -847,14 +852,14 @@ async def test_switch_opposite_command_during_relay_feedback_wait_reverses(
     driven = "switch.open" if target == 100 else "switch.close"
     with _settle_spy(cover) as settled_at:
         mark = await _parked(cover, first, start)
-        assert cover._feedback_wait_entity is not None
+        assert waiting_on(cover) is not None
         await getattr(cover, second)()
         await asyncio.sleep(0)
 
     assert relay_calls(cover, mark) == stop + drive
     assert settled_at == [mark + len(stop)]
     assert cover._last_command == ("open_cover" if target == 100 else "close_cover")
-    assert cover._feedback_wait_entity == driven
+    assert waiting_on(cover) == driven
 
 
 @pytest.mark.asyncio
@@ -870,7 +875,7 @@ async def test_toggle_close_during_relay_feedback_wait_taps_stop_after_the_echo_
     )
     with _settle_spy(cover) as settled_at:
         mark = await _parked(cover, "async_open_cover", 40)
-        assert cover._feedback_wait_entity == "switch.open"
+        assert waiting_on(cover) == "switch.open"
         reversal = asyncio.ensure_future(cover.async_close_cover())
         for _ in range(5):
             await asyncio.sleep(0)
@@ -888,7 +893,7 @@ async def test_toggle_close_during_relay_feedback_wait_taps_stop_after_the_echo_
     ]
     assert settled_at == [mark + 1]
     assert cover._last_command == "close_cover"
-    assert cover._feedback_wait_entity == "switch.close"
+    assert waiting_on(cover) == "switch.close"
 
 
 @pytest.mark.parametrize("mode", ["switch", "toggle"])
@@ -909,7 +914,7 @@ async def test_same_direction_command_during_relay_feedback_wait_sends_nothing(
     assert relay_calls(cover, mark) == []
     assert settled_at == []
     assert cover._startup_delay_task is task
-    assert cover._feedback_wait_entity == "switch.open"
+    assert waiting_on(cover) == "switch.open"
 
 
 @pytest.mark.asyncio
@@ -924,7 +929,7 @@ async def test_option_off_close_during_relay_feedback_wait_only_stops(make_cover
     assert relay_calls(cover, mark) == _SWITCH_STOP_OPEN
     assert settled_at == []
     assert cover._last_command is None
-    assert cover._feedback_wait_entity is None
+    assert waiting_on(cover) is None
 
 
 @pytest.mark.parametrize(
@@ -1290,14 +1295,14 @@ async def test_option_off_set_position_to_opposite_endpoint_during_relay_feedbac
     cover = make_cover(reverse_on_opposite_command=False, wait_for_relay_feedback=True)
     with _settle_spy(cover) as settled_at:
         mark = await _parked(cover, first, start)
-        assert cover._feedback_wait_entity is not None
+        assert waiting_on(cover) is not None
         await cover.async_set_cover_position(position=endpoint)
         await asyncio.sleep(0)
 
     assert relay_calls(cover, mark) == stop
     assert settled_at == []
     assert cover._last_command is None
-    assert cover._feedback_wait_entity is None
+    assert waiting_on(cover) is None
     assert cover._startup_delay_task is None
     assert cover.travel_calc.current_position() == start
 

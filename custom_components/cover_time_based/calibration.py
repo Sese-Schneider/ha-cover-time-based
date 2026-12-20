@@ -5,6 +5,10 @@ from __future__ import annotations
 import time
 from asyncio import Task
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .feedback_wait import FeedbackWait
 
 CALIBRATION_STEP_PAUSE = 2.0
 CALIBRATION_OVERHEAD_STEPS = 8
@@ -59,4 +63,5 @@ class CalibrationState:
     # round-trip the tracker also excludes at runtime. Ends the calibration if
     # the relay never confirms.
     feedback_task: Task | None = field(default=None, repr=False)
+    feedback_wait: FeedbackWait | None = field(default=None, repr=False)
     uses_tilt_motor: bool = False

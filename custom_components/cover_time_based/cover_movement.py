@@ -564,9 +564,11 @@ class MovementMixin(_MixinBase):
 
         closing = command == SERVICE_CLOSE_COVER
 
-        should_proceed, is_direction_change = await self._handle_pre_movement_checks(
-            command, was_tilt_motor_move
-        )
+        (
+            should_proceed,
+            is_direction_change,
+            stopped,
+        ) = await self._handle_pre_movement_checks(command, was_tilt_motor_move)
         if not should_proceed:
             await self._release_displaced_tilt_motor(was_tilt_motor_move)
             if was_tilt_motor_move:
@@ -575,6 +577,8 @@ class MovementMixin(_MixinBase):
             # A parked start in this direction owns the motor; this request is
             # served only if that start leaves travel at the same target.
             return self._parked_start_heads_for(target)
+        if stopped:
+            was_tilt_motor_move = False
         if self.travel_calc.current_position() is None:
             # Held behind a start that was given up, which put the position
             # this move had assumed back to unknown.
@@ -836,12 +840,16 @@ class MovementMixin(_MixinBase):
         else:
             command = SERVICE_CLOSE_COVER if closing else SERVICE_OPEN_COVER
 
-        should_proceed, is_direction_change = await self._handle_pre_movement_checks(
-            command, was_tilt_motor_move
-        )
+        (
+            should_proceed,
+            is_direction_change,
+            stopped,
+        ) = await self._handle_pre_movement_checks(command, was_tilt_motor_move)
         if not should_proceed:
             await self._release_displaced_tilt_motor(was_tilt_motor_move)
             return
+        if stopped:
+            was_tilt_motor_move = False
         if self.tilt_calc.current_position() is None:
             # See set_position.
             self.tilt_calc.assume_position(current)
@@ -855,7 +863,8 @@ class MovementMixin(_MixinBase):
             if self.travel_calc.is_traveling():
                 self.travel_calc.stop()
             self.stop_auto_updater()
-            await self._stop_displaced_movement_for_tilt(was_tilt_motor_move)
+            if not stopped:
+                await self._stop_displaced_movement_for_tilt(was_tilt_motor_move)
             # A reversal is stop → settle → go: give the motor (or momentary
             # relay) time to come to rest before driving the other way, and bail
             # if a stop/newer target claimed the movement inside the gap. This
@@ -1014,9 +1023,12 @@ class MovementMixin(_MixinBase):
         ``was_tilt_motor_move`` says a parked start is the dedicated tilt
         motor's; see _release_displaced_tilt_motor.
 
-        Returns (should_proceed, is_direction_change).
+        Returns (should_proceed, is_direction_change, stopped): ``stopped``
+        when a parked start was cancelled and its motor stopped here, which the
+        caller must not do again.
         """
         is_direction_change = self._is_direction_change(command)
+        stopped = False
 
         # If startup delay active for same direction, don't restart
         if self._startup_delay_task and not self._startup_delay_task.done():
@@ -1024,7 +1036,7 @@ class MovementMixin(_MixinBase):
                 self._log(
                     "_handle_pre_movement_checks :: startup delay active, skipping"
                 )
-                return False, is_direction_change
+                return False, is_direction_change, stopped
             # On tap hardware the stop waits the relay confirmation out, and
             # the confirmation runs the parked start: the move is then in
             # motion, and the caller's own in-motion direction-change block
@@ -1042,13 +1054,14 @@ class MovementMixin(_MixinBase):
                 else:
                     self._cancel_startup_delay_task()
                     await self._async_handle_command(SERVICE_STOP_COVER)
+                stopped = True
             else:
                 self._log(
                     "_handle_pre_movement_checks :: direction change, the parked"
                     " start has ended (confirmed or given up)"
                 )
 
-        return True, is_direction_change
+        return True, is_direction_change, stopped
 
     def _is_movement_too_short(
         self,

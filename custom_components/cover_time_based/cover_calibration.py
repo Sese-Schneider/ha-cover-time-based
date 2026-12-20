@@ -19,6 +19,7 @@ from .errors import RelayNotConfirmedError
 
 if TYPE_CHECKING:
     from .cover_host import _CoverHost
+    from .feedback_wait import FeedbackWait
 
     _MixinBase = _CoverHost
 else:
@@ -172,42 +173,44 @@ class CalibrationMixin(_MixinBase):
         previous = self._calibration.feedback_task
         if previous is not None and not previous.done():
             previous.cancel()
+        wait = self._open_feedback_wait(entity_id)
+        self._calibration.feedback_wait = wait
         self._calibration.feedback_task = self.hass.async_create_task(
-            self._await_calibration_feedback(entity_id, field)
+            self._await_calibration_feedback(wait, field)
         )
+        self._own_feedback_wait(wait, self._calibration.feedback_task)
 
-    async def _await_calibration_feedback(self, entity_id: str, field: str) -> None:
+    async def _await_calibration_feedback(self, wait: FeedbackWait, field: str) -> None:
         calibration = self._calibration
         try:
-            confirmed = await self._wait_for_relay_echo(
-                entity_id, self._relay_feedback_timeout()
-            )
+            confirmed = await self._wait_for_relay_echo(wait)
         except RelayNotConfirmedError:
-            # A calibration that ended without cancelling this wait must not
-            # take a newer one down with it.
             if self._calibration is calibration:
-                await self._abort_unconfirmed_calibration(entity_id)
+                await self._abort_unconfirmed_calibration(wait)
             return
         # None means the report carried no time: keep the command-fire baseline.
-        if confirmed is not None and self._calibration is not None:
-            setattr(self._calibration, field, time.monotonic())
+        if confirmed is not None and calibration is not None:
+            setattr(calibration, field, confirmed)
             _LOGGER.debug(
-                "calibration: %s re-baselined on %s confirmation", field, entity_id
+                "calibration: %s re-baselined on %s confirmation",
+                field,
+                wait.entity_id,
             )
 
-    async def _abort_unconfirmed_calibration(self, entity_id: str) -> None:
+    async def _abort_unconfirmed_calibration(self, wait: FeedbackWait) -> None:
         """End a calibration whose relay never confirmed: it would be timing a
         move that may not have happened."""
         assert self._calibration is not None
-        self._note_calibration_unconfirmed(entity_id)
+        self._note_calibration_unconfirmed(wait.entity_id)
         # This runs on the feedback task, which must not cancel itself.
         self._calibration.feedback_task = None
         self._cancel_calibration_tasks()
         self._restore_calibration_startup_delay()
         self._calibration = None
-        self._forget_unconfirmed_drive(entity_id)
+        self._forget_unconfirmed_drive(wait)
+        self._follow_unfinished_drive(wait)
         self.async_write_ha_state()
-        await self._release_unconfirmed_relay(entity_id)
+        await self._release_unconfirmed_relay(wait.entity_id)
 
     def _note_calibration_unconfirmed(self, entity_id: str) -> None:
         assert self._calibration is not None
@@ -504,6 +507,8 @@ class CalibrationMixin(_MixinBase):
                 # otherwise the delay stays silently zeroed forever, i.e.
                 # the exact drift the Task 7 fix exists to prevent.
                 self._restore_calibration_startup_delay()
+                if feedback is not None:
+                    feedback.cancel()
                 self._calibration = None
             self.async_write_ha_state()
         except asyncio.CancelledError:
@@ -539,8 +544,12 @@ class CalibrationMixin(_MixinBase):
             await self._await_confirmation_before_stop()
             if self._calibration is None:
                 return {}
-        elif self._feedback_wait_future is not None:
-            unconfirmed = self._feedback_wait_entity
+        elif (wait := self._calibration.feedback_wait) is not None:
+            if wait.confirmed and wait.task is not None:
+                # Reported, but the task that stamps the start has yet to run.
+                await asyncio.wait([wait.task])
+            elif not wait.future.done():
+                unconfirmed = wait.entity_id
 
         # Cancel timeout/automation tasks
         self._cancel_calibration_tasks()

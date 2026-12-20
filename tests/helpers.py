@@ -49,6 +49,12 @@ def stub_switches(cover, *, on=(), optimistic=()):
     cover.hass.states.get = _get
 
 
+def waiting_on(cover):
+    """The relay whose confirmation the cover is waiting for, if any."""
+    wait = cover._feedback_wait
+    return wait.entity_id if wait is not None else None
+
+
 def single_button_sleep_patch(**kwargs):
     """Patch the single-button mode's ``sleep``; defaults to an AsyncMock."""
     return patch(
