@@ -9,7 +9,7 @@
 
 import { test, expect, afterEach, vi } from "vitest";
 import { makeHass } from "./helpers/hass.mjs";
-import { mountCard, defineHaStubs } from "./helpers/mount.mjs";
+import { mountCard, defineHaStubs, toggleByLabel } from "./helpers/mount.mjs";
 
 defineHaStubs();
 let card;
@@ -594,4 +594,233 @@ test("_toggleHelp with same key twice returns to null", async () => {
   card._toggleHelp("help_section");
   card._toggleHelp("help_section");
   expect(card._openHelp).toBeNull();
+});
+
+// ---------------------------------------------------------------------------
+// Rendered device tab — fire the event each control listens for and check the
+// config the card then saves.
+// ---------------------------------------------------------------------------
+
+const switchCfg = (over = {}) => ({
+  control_mode: "switch",
+  open_switch_entity_id: "switch.o",
+  close_switch_entity_id: "switch.c",
+  ...over,
+});
+const pulseCfg = (over = {}) =>
+  switchCfg({ control_mode: "pulse", stop_switch_entity_id: "switch.s", ...over });
+const wrappedCfg = (over = {}) => ({
+  control_mode: "wrapped",
+  cover_entity_id: "cover.real",
+  ...over,
+});
+
+const mountConfig = async (config, hass = makeHass()) => {
+  card = await mountCard(hass, { selectedEntity: "cover.x", config });
+  return hass;
+};
+
+/** Runs `act`, lets the autosave debounce elapse and returns the saves sent. */
+async function savesAfter(hass, act) {
+  vi.useFakeTimers();
+  try {
+    act();
+    await vi.advanceTimersByTimeAsync(600);
+  } finally {
+    vi.useRealTimers();
+  }
+  return hass.callWS.mock.calls
+    .map(([msg]) => msg)
+    .filter((msg) => msg.type === "cover_time_based/update_config");
+}
+
+for (const [name, config, label, field] of [
+  ["wrapped", wrappedCfg(), "Force time-based positioning", "force_time_based_position"],
+  ["wrapped", wrappedCfg(), "Assumed state", "assumed_state"],
+  ["wrapped", wrappedCfg(), "Always re-send open/close at the endpoints", "force_endpoint_redrive"],
+  ["wrapped", wrappedCfg(), "Don't send Stop when already stopped", "skip_stop_when_idle"],
+  ["switch", switchCfg(), "Assumed state", "assumed_state"],
+  [
+    "toggle",
+    switchCfg({ control_mode: "toggle" }),
+    "Relay reports its own OFF",
+    "relay_reports_off",
+  ],
+  ["pulse", pulseCfg(), "Send stop signal at endpoints", "send_endpoint_stop"],
+]) {
+  test(`${name} mode: flipping "${label}" saves ${field}`, async () => {
+    const hass = await mountConfig(config);
+    const toggle = toggleByLabel(card, label);
+    const flipped = !toggle.checked;
+    const saves = await savesAfter(hass, () => {
+      toggle.checked = flipped;
+      toggle.dispatchEvent(new Event("change"));
+    });
+    expect(saves).toEqual([
+      {
+        type: "cover_time_based/update_config",
+        ...config,
+        [field]: flipped,
+        entity_id: "cover.x",
+      },
+    ]);
+  });
+}
+
+for (const field of [
+  "close_switch_entity_id",
+  "stop_switch_entity_id",
+  "tilt_open_switch",
+  "tilt_close_switch",
+  "tilt_stop_switch",
+]) {
+  test(`picking an entity in the ${field} picker saves it to that slot only`, async () => {
+    const config = pulseCfg({
+      tilt_mode: "dual_motor",
+      tilt_open_switch: "switch.to",
+      tilt_close_switch: "switch.tc",
+      tilt_stop_switch: "switch.ts",
+    });
+    const hass = await mountConfig(config);
+    const picker = [...card.shadowRoot.querySelectorAll("ha-entity-picker")].find(
+      (el) => el.value === config[field],
+    );
+    const saves = await savesAfter(hass, () =>
+      picker.dispatchEvent(new CustomEvent("value-changed", { detail: { value: "switch.new" } })),
+    );
+    expect(saves).toEqual([
+      {
+        type: "cover_time_based/update_config",
+        ...config,
+        [field]: "switch.new",
+        entity_id: "cover.x",
+      },
+    ]);
+  });
+}
+
+test("safe tilt position saves a value from 0 to 100 and ignores anything else", async () => {
+  const hass = await mountConfig(switchCfg({ tilt_mode: "dual_motor" }));
+  const input = card.shadowRoot.querySelector(".dual-motor-config ha-input");
+  const enter = (value) => () => {
+    input.value = value;
+    input.dispatchEvent(new Event("change"));
+  };
+  for (const bad of ["101", "-1", "abc", ""]) {
+    expect(await savesAfter(hass, enter(bad))).toEqual([]);
+  }
+  const saves = await savesAfter(hass, enter("40"));
+  expect(saves).toHaveLength(1);
+  expect(saves[0].safe_tilt_position).toBe(40);
+});
+
+test("the wrapped-cover picker offers other integrations' covers but not this one's", async () => {
+  await mountConfig(
+    wrappedCfg(),
+    makeHass({
+      entities: {
+        "cover.real": { platform: "zha" },
+        "cover.timed": { platform: "cover_time_based" },
+      },
+    }),
+  );
+  const picker = [...card.shadowRoot.querySelectorAll("ha-entity-picker")].find(
+    (el) => el.value === "cover.real",
+  );
+  expect(picker.entityFilter({ entity_id: "cover.real" })).toBe(true);
+  expect(picker.entityFilter({ entity_id: "cover.timed" })).toBe(false);
+  expect(picker.entityFilter({ entity_id: "cover.unregistered" })).toBe(true);
+});
+
+test("clicking the tabs switches between the device and calibration views", async () => {
+  await mountConfig(switchCfg());
+  const [device, timing] = card.shadowRoot.querySelectorAll(".tabs .tab");
+
+  timing.click();
+  await card.updateComplete;
+  expect(timing.classList.contains("active")).toBe(true);
+  expect(card.shadowRoot.querySelector(".timing-table")).not.toBeNull();
+  expect(card.shadowRoot.querySelector("#control-mode-select")).toBeNull();
+
+  device.click();
+  await card.updateComplete;
+  expect(device.classList.contains("active")).toBe(true);
+  expect(card.shadowRoot.querySelector(".timing-table")).toBeNull();
+  expect(card.shadowRoot.querySelector("#control-mode-select")).not.toBeNull();
+});
+
+test("clicking the create link opens the helper flow instead of following its href", async () => {
+  card = await mountCard(makeHass());
+  const push = vi.spyOn(window.history, "pushState").mockImplementation(() => {});
+  const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+  card.shadowRoot.querySelector(".create-new-link").dispatchEvent(click);
+  expect(click.defaultPrevented).toBe(true);
+  expect(push).toHaveBeenCalledWith(null, "", "/config/helpers/add?domain=cover_time_based");
+});
+
+// ---------------------------------------------------------------------------
+// Help icons — mouse and keyboard
+// ---------------------------------------------------------------------------
+
+for (const [name, row] of [
+  ["toggle", ".toggle-with-help"],
+  ["position reporting", ".position-reporting"],
+]) {
+  const icon = () => card.shadowRoot.querySelector(`${row} .help-icon`);
+  const popover = () => card.shadowRoot.querySelector(`${row} .info-popover`);
+  const press = async (key) => {
+    const event = new KeyboardEvent("keydown", { key, cancelable: true });
+    icon().dispatchEvent(event);
+    await card.updateComplete;
+    return event;
+  };
+
+  test(`${name} help: a click opens the popover and a second click closes it`, async () => {
+    await mountConfig(wrappedCfg());
+    const outside = vi.fn();
+    card.addEventListener("click", outside);
+    expect(popover()).toBeNull();
+
+    icon().dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+    await card.updateComplete;
+    expect(popover()).not.toBeNull();
+    expect(icon().getAttribute("aria-expanded")).toBe("true");
+
+    icon().dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+    await card.updateComplete;
+    expect(popover()).toBeNull();
+    // The click must not reach whatever the card sits in.
+    expect(outside).not.toHaveBeenCalled();
+  });
+
+  test(`${name} help: Enter and Space toggle the popover, Escape closes it`, async () => {
+    await mountConfig(wrappedCfg());
+
+    expect((await press("Tab")).defaultPrevented).toBe(false);
+    expect(popover()).toBeNull();
+
+    expect((await press("Enter")).defaultPrevented).toBe(true);
+    expect(popover()).not.toBeNull();
+    expect((await press(" ")).defaultPrevented).toBe(true);
+    expect(popover()).toBeNull();
+
+    await press("Enter");
+    await press("Escape");
+    expect(popover()).toBeNull();
+  });
+}
+
+test("a click on the position-reporting docs link stays inside the popover", async () => {
+  await mountConfig(wrappedCfg());
+  card._openHelp = "position_reporting.help";
+  await card.updateComplete;
+  const outside = vi.fn();
+  card.addEventListener("click", outside);
+  const link = card.shadowRoot.querySelector(".info-popover-link");
+  // Stop the test environment from opening the page itself.
+  link.addEventListener("click", (e) => e.preventDefault());
+  link.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true, cancelable: true }));
+  await card.updateComplete;
+  expect(outside).not.toHaveBeenCalled();
+  expect(card.shadowRoot.querySelector(".info-popover-link")).not.toBeNull();
 });

@@ -574,3 +574,118 @@ test("live entity picker: switching device clears _sawCalibrationActive alongsid
   expect(card._calibratingOverride).toBeUndefined();
   expect(card._sawCalibrationActive).toBe(false);
 });
+
+// ---------------------------------------------------------------------------
+// Rendered timing tab — click the buttons and check what reaches the backend
+// ---------------------------------------------------------------------------
+
+const timingCfg = (over = {}) => ({
+  control_mode: "switch",
+  open_switch_entity_id: "switch.o",
+  close_switch_entity_id: "switch.c",
+  ...over,
+});
+
+const COVER_BUTTONS = [
+  ["Open", "open"],
+  ["Stop", "stop"],
+  ["Close", "close"],
+];
+const TILT_BUTTONS = [
+  ["Tilt open", "tilt_open"],
+  ["Tilt stop", "tilt_stop"],
+  ["Tilt close", "tilt_close"],
+];
+
+for (const [name, config, buttons] of [
+  ["without a tilt motor", timingCfg(), COVER_BUTTONS],
+  [
+    "with a tilt motor",
+    timingCfg({
+      tilt_mode: "dual_motor",
+      tilt_open_switch: "switch.to",
+      tilt_close_switch: "switch.tc",
+    }),
+    [...COVER_BUTTONS, ...TILT_BUTTONS],
+  ],
+]) {
+  test(`cover controls ${name} each send their own raw command`, async () => {
+    const hass = makeHass();
+    card = await mountCard(hass, { selectedEntity: "cover.x", config, activeTab: "timing" });
+    const rendered = [...card.shadowRoot.querySelectorAll(".cover-controls ha-button")];
+    expect(rendered.map((el) => el.getAttribute("title"))).toEqual(buttons.map(([t]) => t));
+
+    for (const button of rendered) button.click();
+    const sent = hass.callWS.mock.calls
+      .map(([msg]) => msg)
+      .filter((msg) => msg.type === "cover_time_based/raw_command");
+    expect(sent).toEqual(
+      buttons.map(([, command]) => ({
+        type: "cover_time_based/raw_command",
+        entity_id: "cover.x",
+        command,
+      })),
+    );
+  });
+}
+
+for (const [label, cancel, expected] of [
+  ["Cancel", true, undefined],
+  ["Finish", false, 12.5],
+]) {
+  test(`clicking ${label} ends calibration and ${cancel ? "drops" : "keeps"} the measured time`, async () => {
+    const hass = makeHass({
+      states: {
+        "cover.x": {
+          state: "opening",
+          attributes: { calibration_active: true, calibration_attribute: "travel_time_open" },
+        },
+      },
+      ws: {
+        "cover_time_based/stop_calibration": { attribute: "travel_time_open", value: 12.5 },
+      },
+    });
+    card = await mountCard(hass, {
+      selectedEntity: "cover.x",
+      config: timingCfg(),
+      activeTab: "timing",
+    });
+    const button = [...card.shadowRoot.querySelectorAll(".cal-active-buttons ha-button")].find(
+      (el) => el.textContent.trim() === label,
+    );
+    button.click();
+    await card.updateComplete;
+
+    expect(hass.callWS).toHaveBeenCalledWith({
+      type: "cover_time_based/stop_calibration",
+      entity_id: "cover.x",
+      cancel,
+    });
+    expect(card.shadowRoot.querySelector(".calibration-active")).toBeNull();
+    // Let the backend's answer arrive and be handled before checking it.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(card._config.travel_time_open).toBe(expected);
+  });
+}
+
+test("choosing another attribute to calibrate updates the hint", async () => {
+  card = await mountCard(makeHass(), {
+    selectedEntity: "cover.x",
+    config: timingCfg({ travel_time_close: 20, travel_time_open: 20 }),
+    activeTab: "timing",
+    knownPosition: "closed",
+  });
+  const select = card.shadowRoot.querySelector("#cal-attribute");
+  const hintAfterChoosing = async (attribute) => {
+    select.value = attribute;
+    select.dispatchEvent(new Event("change"));
+    await card.updateComplete;
+    return select.closest(".section").querySelector(".helper-text").textContent.trim();
+  };
+  expect(await hintAfterChoosing("min_movement_time")).toBe(
+    "Click Finish as soon as you notice the cover moving.",
+  );
+  expect(await hintAfterChoosing("travel_time_open")).toBe(
+    "Click Finish when the cover is fully open.",
+  );
+});

@@ -25,6 +25,26 @@ afterEach(() => {
 // connectedCallback — lazy-load branch
 // ---------------------------------------------------------------------------
 
+// Must stay first: the default loadCardHelpers stub registers ha-entity-picker
+// for the rest of the file.
+test("a picker that never registers is given up on after 10s, and the card loads anyway", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  window.loadCardHelpers = vi.fn(async () => {
+    throw new Error("no helpers");
+  });
+  vi.useFakeTimers();
+  const hass = makeHass();
+  card = await mountCard(hass);
+
+  await vi.advanceTimersByTimeAsync(9999);
+  expect(warn).not.toHaveBeenCalled();
+  expect(hass.callWS).not.toHaveBeenCalled();
+
+  await vi.advanceTimersByTimeAsync(1);
+  expect(warn).toHaveBeenCalledWith("[cover-time-based-card] ha-entity-picker not available");
+  expect(hass.callWS).toHaveBeenCalledWith({ type: "config/entity_registry/list" });
+});
+
 test("connectedCallback triggers loadCardHelpers when ha-entity-picker is unregistered", async () => {
   // ha-entity-picker is NOT registered in this file (no defineHaStubs() call).
   // The card's connectedCallback should call window.loadCardHelpers().
@@ -284,4 +304,16 @@ test("updated(new Map()) returns undefined and does not throw", async () => {
   card = await mountCard(hass);
   const result = card.updated(new Map());
   expect(result).toBeUndefined();
+});
+
+// ---------------------------------------------------------------------------
+// Module registration
+// ---------------------------------------------------------------------------
+
+test("evaluating the module twice keeps one element and one card-picker entry", async () => {
+  const registered = customElements.get("cover-time-based-card");
+  vi.resetModules();
+  await import("../../custom_components/cover_time_based/frontend/cover-time-based-card.js");
+  expect(customElements.get("cover-time-based-card")).toBe(registered);
+  expect(window.customCards.filter((c) => c.type === "cover-time-based-card")).toHaveLength(1);
 });
