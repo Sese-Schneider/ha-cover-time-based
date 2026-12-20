@@ -47,6 +47,8 @@ class SingleButtonModeCover(SwitchCoverTimeBased):
         # OFF echo arrives — see _release_button and _run_press_sequence.
         self._relay_reports_off = relay_reports_off
         self._phase = Phase.AT_CLOSED
+        # The phase before the current press sequence, then after each press.
+        self._planned_phases = [self._phase]
         self._press_task: asyncio.Task | None = None
         self._settle_task: asyncio.Task | None = None
         # True only while a press's ON pulse is actually in flight (between
@@ -150,11 +152,21 @@ class SingleButtonModeCover(SwitchCoverTimeBased):
             and self._can_confirm_press(phases)
             and self._arm_relay_feedback(self._open_switch_entity_id)
         )
+        self._planned_phases = [self._phase, *phases]
+        self._presses_to_confirm = len(phases)
+        self._confirming_press_delay = (len(phases) - 1) * (
+            self._pulse_time + DIRECTION_CHANGE_DELAY
+        )
         if self._removed:
             return
         self._press_task = self.hass.async_create_task(
             self._run_press_sequence(phases, armed=armed)
         )
+
+    def _forget_unconfirmed_drive(self, entity_id) -> None:
+        """Also take the phase back to the presses the button reported."""
+        super()._forget_unconfirmed_drive(entity_id)
+        self._phase = self._planned_phases[len(self._feedback_ons_seen)]
 
     async def _supersede_active_press(self) -> None:
         """Cleanly end any in-flight press sequence before a new command.

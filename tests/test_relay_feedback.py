@@ -531,34 +531,24 @@ class TestRelayFeedbackGuards:
     """Every guard degrades to today's inline command-fire start."""
 
     @pytest.mark.asyncio
-    async def test_silent_relay_times_out_to_a_command_anchored_start(self, make_cover):
+    async def test_silent_relay_times_out_without_starting(self, make_cover):
         cover = make_cover(wait_for_relay_feedback=True)
         stub_switches(cover)
         cover.travel_calc.set_position(0)
 
         with (
-            patch.object(cover_echo_filter, "RELAY_FEEDBACK_TIMEOUT", 0.2),
+            patch.object(cover_echo_filter, "RELAY_FEEDBACK_TIMEOUT", 0.05),
             patch.object(cover, "async_write_ha_state"),
         ):
-            t0 = time.monotonic()
             await cover.async_open_cover()
             await asyncio.sleep(0)
             assert cover.travel_calc.is_traveling() is False  # parked
-            # No echo ever arrives; the wait times out and tracking starts,
-            # backdated to the command.
-            await asyncio.sleep(0.25)
+            await asyncio.sleep(0.1)
 
-        assert cover.travel_calc.is_traveling() is True
+        assert cover.travel_calc.is_traveling() is False
+        assert cover.travel_calc.current_position() == 0
         assert cover._feedback_wait_entity is None
         assert cover._startup_delay_task is None
-        # The fallback anchors on the command, not on the moment the wait gave
-        # up: a relay whose ON report was dropped has been running since the
-        # command. The tolerance only has to stay well inside the patched 0.2s
-        # timeout that separates the two anchors, so it is loose enough to
-        # survive a loaded CI runner.
-        assert cover.travel_calc._last_known_position_timestamp == pytest.approx(
-            t0, abs=0.05
-        )
 
     @pytest.mark.asyncio
     async def test_optimistic_switch_starts_inline(self, make_cover):
@@ -728,11 +718,7 @@ class TestRelayFeedbackGuards:
         assert open_calls, "open relay should have been marked pending"
         assert (
             open_calls[0].kwargs.get("timeout")
-            == cover_echo_filter.RELAY_FEEDBACK_PENDING_TIMEOUT
-        )
-        assert (
-            cover_echo_filter.RELAY_FEEDBACK_PENDING_TIMEOUT
-            > cover_echo_filter.RELAY_FEEDBACK_TIMEOUT
+            == cover_echo_filter.RELAY_FEEDBACK_TIMEOUT
         )
 
 
@@ -908,7 +894,7 @@ class TestRelayFeedbackToggleMode:
         assert open_calls, "open relay should have been marked pending"
         assert (
             open_calls[0].kwargs.get("timeout")
-            == cover_echo_filter.RELAY_FEEDBACK_PENDING_TIMEOUT
+            == cover_echo_filter.RELAY_FEEDBACK_TIMEOUT
         )
 
 
@@ -966,7 +952,7 @@ class TestRelayFeedbackToggleStop:
     @pytest.mark.asyncio
     async def test_stop_gives_up_waiting_after_the_timeout(self, make_cover):
         """Opts out of the parked fixture: the shortened timeout has to bound
-        the move's own wait too, so its fallback start runs before the stop."""
+        the move's own wait too, so the move is given up before the stop."""
         cover = make_cover(
             control_mode="toggle",
             wait_for_relay_feedback=True,
@@ -985,11 +971,10 @@ class TestRelayFeedbackToggleStop:
             cover.hass.services.async_call.reset_mock()
             await cover.async_stop_cover()
 
-        assert len(_taps(cover, "switch.open")) == 1
-        # The silent relay's wait was not merely abandoned: its command-fire
-        # fallback started tracking, so the stop lands on a tracked move.
+        # The motor never started, and a tap would start it.
+        assert len(_taps(cover, "switch.open")) == 0
         assert cover._startup_delay_task is None
-        assert cover.travel_calc.current_position() > 0
+        assert cover.travel_calc.current_position() == 0
 
     @pytest.mark.asyncio
     async def test_external_stop_does_not_wait_for_the_echo(self, parked_toggle_cover):
@@ -1239,7 +1224,7 @@ class TestRelayFeedbackPulseMode:
         assert open_calls, "open relay should have been marked pending"
         assert (
             open_calls[0].kwargs.get("timeout")
-            == cover_echo_filter.RELAY_FEEDBACK_PENDING_TIMEOUT
+            == cover_echo_filter.RELAY_FEEDBACK_TIMEOUT
         )
 
     @pytest.mark.asyncio
@@ -1814,8 +1799,8 @@ class TestRelayFeedbackToggleReversal:
 
     @pytest.mark.asyncio
     async def test_reversal_proceeds_after_the_timeout(self, make_cover):
-        """A silent relay must not hold the reversal for ever: the move's own
-        timeout fallback runs, and the reversal proceeds behind it."""
+        """A silent relay must not hold the reversal for ever: the move is given
+        up, and the reversal drives without a stop tap for it."""
         cover = _make_stubbed(
             make_cover, control_mode="toggle", travel_time_open=10, travel_time_close=10
         )
@@ -1830,7 +1815,6 @@ class TestRelayFeedbackToggleReversal:
             await asyncio.wait_for(cover.set_position(20), 1.0)
 
         assert cover.hass.services.async_call.call_args_list == [
-            _ha("turn_on", "switch.open"),
             _ha("turn_off", "switch.open"),
             _ha("turn_on", "switch.close"),
         ]
@@ -2025,8 +2009,7 @@ class TestRelayFeedbackSameRelayEchoes:
     async def test_single_button_that_never_reports_off_stays_parked(self, make_cover):
         """The count is exact, by design: a button reporting its ON but never
         its OFF leaves a mark per press outstanding, so a multi-press plan's
-        confirming ON is not taken and the move starts on the timeout fallback.
-        A single press still confirms (its ON leaves only its own OFF)."""
+        confirming ON is taken only when the wait ends. A single press still confirms (its ON leaves only its own OFF)."""
         cover = _stub(
             _make_single_button(make_cover, travel_time_open=10, travel_time_close=10)
         )

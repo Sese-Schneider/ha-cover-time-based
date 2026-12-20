@@ -107,10 +107,13 @@ class MovementMixin(_MixinBase):
                 self._log(
                     "_async_move_to_endpoint :: direction change, stopping the parked move"
                 )
-                await self._neutralize_parked_move()
-                await self._async_handle_command(SERVICE_STOP_COVER)
+                if was_tilt_motor_move and not self._triggered_externally:
+                    # The travel motor is idle, and a travel stop can start it.
+                    await self._release_displaced_tilt_motor(was_tilt_motor_move)
+                else:
+                    await self._neutralize_parked_move()
+                    await self._async_handle_command(SERVICE_STOP_COVER)
                 self._last_command = None
-                await self._release_displaced_tilt_motor(was_tilt_motor_move)
                 # Silent: no travel started. _movement_started must read this
                 # as "not started" — see its docstring.
                 return
@@ -182,7 +185,7 @@ class MovementMixin(_MixinBase):
         if current is None:
             # Position unknown — assume opposite endpoint so full travel occurs
             current = 100 if closing else 0
-            self.travel_calc.update_position(current)
+            self.travel_calc.assume_position(current)
 
         travel_distance = abs(target - current)
         travel_time = self._require_travel_time(closing)
@@ -347,7 +350,7 @@ class MovementMixin(_MixinBase):
 
         if current_tilt is None:
             current_tilt = 100 if closing else 0
-            self.tilt_calc.update_position(current_tilt)
+            self.tilt_calc.assume_position(current_tilt)
 
         tilt_distance = abs(target - current_tilt)
         tilt_time = self._tilting_time_close if closing else self._tilting_time_open
@@ -530,13 +533,11 @@ class MovementMixin(_MixinBase):
 
         if current is None:
             # Position unknown — assume opposite endpoint so full travel occurs.
-            # set_position, not update_position: the cleared target would
-            # otherwise read as a move already under way, and no relay is sent.
             closing = target <= 50
             command = SERVICE_CLOSE_COVER if closing else SERVICE_OPEN_COVER
             current = 100 if closing else 0
             self._slat_shift_origin = None
-            self.travel_calc.set_position(current)
+            self.travel_calc.assume_position(current)
             self._assumed_start_pending = True
         elif target < current:
             command = SERVICE_CLOSE_COVER
@@ -564,13 +565,20 @@ class MovementMixin(_MixinBase):
         closing = command == SERVICE_CLOSE_COVER
 
         should_proceed, is_direction_change = await self._handle_pre_movement_checks(
-            command
+            command, was_tilt_motor_move
         )
         if not should_proceed:
             await self._release_displaced_tilt_motor(was_tilt_motor_move)
+            if was_tilt_motor_move:
+                # The parked start was the tilt motor's, so travel stays put.
+                self.travel_calc.revert_assumed()
             # A parked start in this direction owns the motor; this request is
             # served only if that start leaves travel at the same target.
             return self._parked_start_heads_for(target)
+        if self.travel_calc.current_position() is None:
+            # Held behind a start that was given up, which put the position
+            # this move had assumed back to unknown.
+            self.travel_calc.assume_position(current)
 
         # A shared-motor (inline/sequential) tilt move drives the same physical
         # motor as travel, with only tilt_calc traveling. Dual-motor tilt is
@@ -814,7 +822,7 @@ class MovementMixin(_MixinBase):
         if current is None:
             closing = target <= 50
             current = 100 if closing else 0
-            self.tilt_calc.update_position(current)
+            self.tilt_calc.assume_position(current)
         elif target < current:
             closing = True
         elif target > current:
@@ -829,11 +837,14 @@ class MovementMixin(_MixinBase):
             command = SERVICE_CLOSE_COVER if closing else SERVICE_OPEN_COVER
 
         should_proceed, is_direction_change = await self._handle_pre_movement_checks(
-            command
+            command, was_tilt_motor_move
         )
         if not should_proceed:
             await self._release_displaced_tilt_motor(was_tilt_motor_move)
             return
+        if self.tilt_calc.current_position() is None:
+            # See set_position.
+            self.tilt_calc.assume_position(current)
 
         if is_direction_change:
             was_moving = (
@@ -997,8 +1008,11 @@ class MovementMixin(_MixinBase):
 
         return tilt_target, pre_step_delay, False
 
-    async def _handle_pre_movement_checks(self, command):
+    async def _handle_pre_movement_checks(self, command, was_tilt_motor_move=False):
         """Handle startup delay conflicts and relay delay before a movement.
+
+        ``was_tilt_motor_move`` says a parked start is the dedicated tilt
+        motor's; see _release_displaced_tilt_motor.
 
         Returns (should_proceed, is_direction_change).
         """
@@ -1021,8 +1035,11 @@ class MovementMixin(_MixinBase):
                 self._log(
                     "_handle_pre_movement_checks :: direction change, cancelling startup delay"
                 )
-                self._cancel_startup_delay_task()
-                await self._async_handle_command(SERVICE_STOP_COVER)
+                if was_tilt_motor_move and not self._triggered_externally:
+                    await self._release_displaced_tilt_motor(was_tilt_motor_move)
+                else:
+                    self._cancel_startup_delay_task()
+                    await self._async_handle_command(SERVICE_STOP_COVER)
             else:
                 self._log(
                     "_handle_pre_movement_checks :: direction change, the confirmed"

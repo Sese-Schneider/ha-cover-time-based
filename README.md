@@ -362,12 +362,16 @@ cold Zigbee or Z-Wave mesh the command can take a second or two to actually reac
 the relay, and that delay is then wrongly counted as travel, so the tracked
 position runs ahead of the cover. Turn this **on** to start the timer only when
 the relay reports that it has switched on. In **Single button** mode the timer
-waits for the press that actually starts the motor — the last press when a
-reversal needs several — to be confirmed. That wait is ten seconds from the
-command, so a reversal that needs several presses with a long pulse time can time
-out before the motor-starting press goes out; tracking then starts from the
-command time, as it does when the relay never confirms. If the relay never
-confirms at all, the timer starts anyway, counted from when the command was sent.
+waits for the press that actually starts the motor, the last one when a reversal
+needs several, to be confirmed.
+
+If the relay has not reported within 12 seconds of the command (in **Single
+button** mode, of the last press), the command is taken as lost. The position
+stays where it was, and a warning naming the relay is written to the log. A
+relay that switches on later than that is treated like a press of the wall
+switch. A calibration test stops too, with a message on the card, because it
+would otherwise time a move that may not have happened.
+
 Leave it **off** unless the position drifts on a cover whose relay responds
 slowly.
 
@@ -375,12 +379,13 @@ slowly.
 > On the two **Toggle** modes a stop is a tap on a relay (the driving one again,
 > or the opposite one) rather than a guaranteed off, and in **Single button**
 > mode it is another press. A stop you send before the relay confirms is held
-> back until the confirmation arrives — or until the wait times out — and only
-> then tapped out, so it cannot be swallowed. A *reversal* is held back the same
-> way: sending the cover the other way before the confirmation has arrived
-> stops it once the relay confirms, counts the run up to that stop, then waits
-> out the usual settle gap before driving the other way, whether the command was
-> a position or an open or close. With
+> back until the confirmation arrives and only then tapped out, so it cannot be
+> swallowed. If the confirmation never arrives, no tap is sent, because it would
+> start a motor that never ran. A *reversal* is held back the same way: sending
+> the cover the other way before the confirmation has arrived stops it once the
+> relay confirms, counts the run up to that stop, then waits out the usual settle
+> gap before driving the other way, whether the command was a position or an open
+> or close. With
 > [Reverse on an opposite open/close](#reverse-on-an-opposite-openclose) off, an
 > open or close, or a position of 0% or 100% against the direction of travel,
 > only stops the cover, and a second command then drives it; on a cover with

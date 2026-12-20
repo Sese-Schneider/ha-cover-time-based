@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
 from typing import TYPE_CHECKING
 
@@ -12,10 +13,9 @@ from homeassistant.helpers.event import async_call_later
 from .const import (
     ECHO_PENDING_WINDOW,
     PULSE_ECHO_MARGIN,
-    RELAY_FEEDBACK_PENDING_TIMEOUT,
     RELAY_FEEDBACK_TIMEOUT,
 )
-from .errors import CoverNotConfiguredError
+from .errors import CoverNotConfiguredError, RelayNotConfirmedError
 
 if TYPE_CHECKING:
     from .cover_host import _CoverHost
@@ -23,6 +23,8 @@ if TYPE_CHECKING:
     _MixinBase = _CoverHost
 else:
     _MixinBase = object
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class SwitchEchoMixin(_MixinBase):
@@ -114,7 +116,11 @@ class SwitchEchoMixin(_MixinBase):
         The awaited confirmation may arrive any time up to the feedback
         timeout, and must still be filtered as our own echo when it does.
         """
-        return max(base_timeout, RELAY_FEEDBACK_PENDING_TIMEOUT)
+        return max(base_timeout, RELAY_FEEDBACK_TIMEOUT)
+
+    def _relay_feedback_timeout(self) -> float:
+        """How long to wait for the relay's confirmation, from the command."""
+        return RELAY_FEEDBACK_TIMEOUT + self._confirming_press_delay
 
     def _mark_driving_relay_pending(
         self,
@@ -129,7 +135,7 @@ class SwitchEchoMixin(_MixinBase):
         guard). When ``arm`` and ``wait_for_relay_feedback`` can use this relay
         (enabled and not optimistic), also arm the wait on the relay's ON echo
         and widen the echo's safety window to at least
-        ``RELAY_FEEDBACK_PENDING_TIMEOUT`` so a slow confirmation is still
+        ``RELAY_FEEDBACK_TIMEOUT`` so a slow confirmation is still
         filtered as our own rather than read as an external press.
 
         ``expected_transitions`` is how many own echoes this drive emits: 1 for
@@ -157,7 +163,7 @@ class SwitchEchoMixin(_MixinBase):
 
         ``timeout`` is the safety window (seconds) after which a still-unmatched
         count is cleared. The default matches a promptly-reporting relay; a
-        feedback-gated move extends it (RELAY_FEEDBACK_PENDING_TIMEOUT) so the
+        feedback-gated move extends it (RELAY_FEEDBACK_TIMEOUT) so the
         awaited echo stays classifiable as our own for the full feedback wait.
         """
         # Removal's stops still reach the motor, but its echo listener is gone:
@@ -216,6 +222,12 @@ class SwitchEchoMixin(_MixinBase):
         if timer is not None and cancel_timer:
             timer()
 
+    @staticmethod
+    def _state_stamp(state) -> float | None:
+        """The wall-clock time a state was reported at, if it carries one."""
+        last_changed = getattr(state, "last_changed", None)
+        return last_changed.timestamp() if last_changed is not None else None
+
     def _resolve_relay_feedback(self, entity_id, new_val, new_state) -> bool:
         """Start a parked feedback-gated move when its relay confirms.
 
@@ -235,8 +247,7 @@ class SwitchEchoMixin(_MixinBase):
             or new_val != "on"
         ):
             return False
-        last_changed = getattr(new_state, "last_changed", None)
-        stamp = last_changed.timestamp() if last_changed is not None else None
+        stamp = self._state_stamp(new_state)
         self._log(
             "_resolve_relay_feedback :: %s confirmed on (stamp=%s)",
             entity_id,
@@ -255,7 +266,10 @@ class SwitchEchoMixin(_MixinBase):
         return
 
     async def _wait_for_relay_echo(self, entity_id, timeout, *, since=None):
-        """Await ``entity_id``'s ON echo; return a monotonic anchor, or None.
+        """Await ``entity_id``'s ON echo; return the monotonic time it switched.
+
+        None when the echo carried no timestamp. Raises RelayNotConfirmedError
+        when the relay never confirmed.
 
         The echo carries the relay's wall-clock ``last_changed``; the tracker
         runs on the monotonic clock. The stamp is converted by its age,
@@ -263,25 +277,33 @@ class SwitchEchoMixin(_MixinBase):
         monotonic reading, defaults to now): a device clock ahead of ours
         cannot anchor in the future, and a wall-clock step landing between
         the echo and the listener cannot backdate the anchor past the
-        command. None on timeout (relay never confirmed) or when the echo
-        carried no timestamp, so the caller falls back to a command-fire
-        timeline. Uses the running loop's future — the mock hass in unit
+        command. Uses the running loop's future — the mock hass in unit
         tests has no real ``hass.loop``.
+
+        An ON that the echo count did not match to this drive (an earlier
+        echo was dropped, or going offline used up the mark) still proves the
+        relay switched, so on timeout the last one seen stands in for the
+        confirmation. Single button needs one per press it made: fewer leave
+        the press that starts the motor unreported.
         """
         if since is None:
             since = time.monotonic()
         future = asyncio.get_running_loop().create_future()
         self._feedback_wait_entity = entity_id
         self._feedback_wait_future = future
+        self._feedback_ons_seen = []
         try:
             stamp = await asyncio.wait_for(future, timeout)
         except TimeoutError:
             self._log(
-                "_wait_for_relay_echo :: %s did not confirm within %ss",
+                "_wait_for_relay_echo :: %s did not confirm within %ss (ONs seen: %d)",
                 entity_id,
                 timeout,
+                len(self._feedback_ons_seen),
             )
-            return None
+            if len(self._feedback_ons_seen) < self._presses_to_confirm:
+                raise RelayNotConfirmedError(entity_id) from None
+            stamp = self._feedback_ons_seen[-1]
         finally:
             # Only the owner clears the slot: a replacement wait may have
             # registered before this cleanup ran.
@@ -297,30 +319,61 @@ class SwitchEchoMixin(_MixinBase):
     async def _await_relay_confirmation(self, entity_id, commanded_at):
         """Wait for ``entity_id``'s ON echo; return the anchor to track from.
 
-        The anchor is a ``time.monotonic()`` reading.
-
-        On timeout the anchor is ``commanded_at``, not the instant the wait gave
-        up: the relay may have switched without reporting it, so the motor has
-        been running since the command — anchoring on the timeout would drop the
-        whole wait out of the travel.
+        The anchor is a ``time.monotonic()`` reading: when the relay reported
+        switching, or ``commanded_at`` if the report carried no time. Raises
+        RelayNotConfirmedError when it never reported.
         """
         anchor = await self._wait_for_relay_echo(
-            entity_id, RELAY_FEEDBACK_TIMEOUT, since=commanded_at
+            entity_id, self._relay_feedback_timeout(), since=commanded_at
         )
-        if anchor is not None:
-            self._log(
-                "_await_relay_confirmation :: %s confirmed (anchor=%s)"
-                " -> starting tracking",
-                entity_id,
-                anchor,
-            )
-            return anchor
         self._log(
-            "_await_relay_confirmation :: %s did NOT confirm within timeout"
-            " -> command-fire start",
+            "_await_relay_confirmation :: %s confirmed (anchor=%s)"
+            " -> starting tracking",
             entity_id,
+            anchor,
         )
-        return commanded_at
+        return commanded_at if anchor is None else anchor
+
+    def _forget_unconfirmed_drive(self, entity_id) -> None:
+        """Drop what a drive recorded, its relay never having confirmed it.
+
+        No report is expected any more, so the next one is a wall press, and
+        no stop taps a motor that never started: momentary modes choose the
+        relay to tap from the last command. Synchronous, so a command held
+        until the wait ended finds all of it gone. Modes that record more
+        extend this.
+        """
+        self._clear_pending_switch(entity_id)
+        self._note_travel_motor_stop()
+        self._last_command = None
+
+    async def _release_unconfirmed_relay(self, entity_id) -> None:
+        """Release a relay that may be on after all, only its report lost.
+
+        A no-op here: a momentary relay releases itself, and a stop sent to an
+        idle motor can start it. Switch mode overrides this.
+        """
+        return
+
+    async def _give_up_unconfirmed_move(self, entity_id) -> None:
+        """End a parked move whose relay never confirmed: the cover stayed put."""
+        _LOGGER.warning(
+            "(%s) %s did not report that it switched on within %.0f seconds,"
+            " so the command was probably lost; the position is left unchanged",
+            self.entity_id,
+            entity_id,
+            self._relay_feedback_timeout(),
+        )
+        self._revert_assumed_positions()
+        # Not a supersession: a reversal held until this wait ended would read
+        # one as a newer command and drop itself.
+        self._handle_stop(supersede=False)
+        self._moving_tilt = False
+        self._moving_tilt_motor = False
+        self._forget_unconfirmed_drive(entity_id)
+        await self._release_unconfirmed_relay(entity_id)
+        self.async_write_ha_state()
+        await self._async_persist_position()
 
     async def _neutralize_parked_move(self) -> None:
         """Park the tracker of a move whose start may still be deferred.
@@ -351,15 +404,14 @@ class SwitchEchoMixin(_MixinBase):
         resolves: both wake off that same future, so waiting on the future alone
         would only put this caller in the same wake-up batch as the task that
         owns it, leaving "the start ran first" to callback ordering. Once the
-        task is done, tracking has started (confirmation) or been anchored on
-        the command (the owner's own timeout fallback).
+        task is done, tracking has started (confirmation) or the move has been
+        given up, leaving nothing to stop.
 
         Waiting is passive — ``asyncio.wait`` never cancels what it waits on — so
         the owner keeps its slot and its own timeout. The explicit timeout here
         is a backstop, not the normal exit: the owner's timeout started earlier
-        with the same length, so it fires first and completes the task; with no
-        task (a calibration drive owns its wait inline) the wait falls back to
-        the future, and the backstop ends a wait left behind with no owner.
+        with the same length, so it fires first and completes the task. With no
+        owner the wait falls back to the future, and the backstop ends it.
         """
         if not self._stop_is_a_tap or self._triggered_externally:
             return
@@ -370,11 +422,15 @@ class SwitchEchoMixin(_MixinBase):
             "_await_confirmation_before_stop :: deferring until %s confirms",
             self._feedback_wait_entity,
         )
-        task = self._startup_delay_task
-        if task is not None and not task.done():
-            await asyncio.wait([task], timeout=RELAY_FEEDBACK_TIMEOUT)
-            return
-        await asyncio.wait([future], timeout=RELAY_FEEDBACK_TIMEOUT)
+        calibration = self._calibration
+        for task in (
+            self._startup_delay_task,
+            calibration.feedback_task if calibration is not None else None,
+        ):
+            if task is not None and not task.done():
+                await asyncio.wait([task], timeout=self._relay_feedback_timeout())
+                return
+        await asyncio.wait([future], timeout=self._relay_feedback_timeout())
 
     def _unmark_switch_pending(self, entity_id, count=1):
         """Drop ``count`` pending echo transitions previously marked.
@@ -439,6 +495,9 @@ class SwitchEchoMixin(_MixinBase):
             finally:
                 self._triggered_externally = False
             return
+
+        if new_val == "on" and entity_id == self._feedback_wait_entity:
+            self._feedback_ons_seen.append(self._state_stamp(new_state))
 
         # Which ON on the awaited relay is the parked move's confirmation
         # (issue #231) is decided from the pending count, and that count is a

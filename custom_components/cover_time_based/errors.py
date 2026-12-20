@@ -18,3 +18,11 @@ class CoverNotConfiguredError(HomeAssistantError):
             "Please configure using the Cover Time Based card."
         )
         self.missing = missing
+
+
+class RelayNotConfirmedError(HomeAssistantError):
+    """A relay did not report switching on within the feedback wait."""
+
+    def __init__(self, entity_id: str) -> None:
+        super().__init__(f"{entity_id} did not report that it switched on")
+        self.entity_id = entity_id

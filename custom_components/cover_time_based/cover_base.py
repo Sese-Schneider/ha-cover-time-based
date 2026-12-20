@@ -56,6 +56,7 @@ from .cover_calibration import CalibrationMixin
 from .cover_echo_filter import SwitchEchoMixin
 from .cover_lifecycle import MovementLifecycleMixin
 from .cover_movement import MovementMixin
+from .errors import RelayNotConfirmedError
 from .position_storage import async_get_position_store
 from .recalibration import RecalibrationPlan
 from .tilt_strategies import InlineTilt, SequentialTilt
@@ -135,6 +136,11 @@ class CoverTimeBased(
     # that drive's confirmation only when it leaves no more than this many
     # transitions outstanding — anything more is an earlier tap's echo.
     _own_echoes_after_confirming_on = 0
+
+    # A drive made of several presses (single button): how many, and how long
+    # after the command the last one, which starts the motor, goes out.
+    _presses_to_confirm = 1
+    _confirming_press_delay = 0.0
 
     def __init__(
         self,
@@ -293,6 +299,11 @@ class CoverTimeBased(
         self._feedback_armed_entity: str | None = None
         self._feedback_wait_entity: str | None = None
         self._feedback_wait_future: asyncio.Future | None = None
+        # When each ON the awaited relay reported during the wait was stamped.
+        self._feedback_ons_seen: list[float | None] = []
+        # The relay that ended the last calibration by never confirming, for
+        # the card to show until the next one starts.
+        self._calibration_unconfirmed_relay: str | None = None
 
         # Tilt where an inline slat-only move began; see _arm_slat_shift.
         self._slat_shift_origin: int | None = None
@@ -525,6 +536,8 @@ class CoverTimeBased(
             self._last_command = None
             if self._has_tilt_motor():
                 await self._send_tilt_stop()
+        if deferred and not stops_itself:
+            self._revert_assumed_positions()
         self._settle_axis_after_removal(
             self.travel_calc, driving=travel_driving, fallback_limit=fallback_limit
         )
@@ -724,6 +737,8 @@ class CoverTimeBased(
                 attr["calibration_final_step"] = True
             elif self._calibration.step_count > 0:
                 attr["calibration_step"] = self._calibration.step_count
+        elif self._calibration_unconfirmed_relay is not None:
+            attr["calibration_unconfirmed_relay"] = self._calibration_unconfirmed_relay
         return attr
 
     # -----------------------------------------------------------------------
@@ -1098,7 +1113,7 @@ class CoverTimeBased(
         # reach the full-travel branch, and the deferred travel derives its
         # direction from it.
         snapshot = self.travel_calc.snapshot()
-        self.travel_calc.set_position(opposite)
+        self.travel_calc.assume_position(opposite)
         try:
             await self._async_move_to_endpoint(
                 target=target, suppress_start_command=suppress_start_command
@@ -1148,7 +1163,7 @@ class CoverTimeBased(
             opposite,
         )
         snapshot = self.tilt_calc.snapshot()
-        self.tilt_calc.set_position(opposite)
+        self.tilt_calc.assume_position(opposite)
         try:
             await self._async_move_tilt_to_endpoint(
                 target=target, suppress_start_command=suppress_start_command
@@ -1552,7 +1567,10 @@ class CoverTimeBased(
         await redrive(target=target, suppress_start_command=already_driving)
         if self._movement_started(prior_startup_task=prior_startup_task):
             return True
-        calc.restore(snapshot)
+        # A parked start this drive ended has already put the tracker back
+        # where the cover is; the snapshot holds the position it assumed.
+        if prior_startup_task is None or prior_startup_task is self._startup_delay_task:
+            calc.restore(snapshot)
         return False
 
     def _arm_recalibrated_leg(self, target: int, axis: RecalibrationAxis) -> None:
@@ -1859,15 +1877,15 @@ class CoverTimeBased(
         """
         if not was_tilt_motor_move or self._triggered_externally:
             return
+        await self._await_confirmation_before_stop()
         self._log("_release_displaced_tilt_motor :: stopping displaced tilt motor")
         deferred = self._cancel_startup_delay_task()
         departing = self.tilt_calc.is_traveling() or deferred
+        if deferred:
+            self.tilt_calc.revert_assumed()
         self.tilt_calc.stop()
         self.stop_auto_updater()
-        if departing:
-            await self._send_tilt_stop()
-        else:
-            await self._tilt_settle()
+        await self._tilt_settle(departing=departing)
         self._on_tilt_motor_move_complete()
 
     async def async_stop_cover(
@@ -1931,6 +1949,7 @@ class CoverTimeBased(
             )
             or self._feedback_wait_entity is not None
         )
+        tilt_departing = self._tilt_motor_is_departing()
         self._neutralize_tracked_movement(supersede=supersede)
         if self._has_tilt_support():
             self._tilt_strategy.snap_trackers_to_physical(
@@ -1981,10 +2000,10 @@ class CoverTimeBased(
             # The hardware stopped the motor itself.
             self._note_travel_motor_stop()
         if stop_tilt:
-            # _tilt_settle, not a bare stop: at 0%/100% the motor is already
-            # stopped on its limit switch and a momentary relay re-pulsed there
-            # starts it again.
-            await self._tilt_settle()
+            # _tilt_settle, not a bare stop: a motor that has arrived at
+            # 0%/100% is already stopped on its limit switch and a momentary
+            # relay re-pulsed there starts it again.
+            await self._tilt_settle(departing=tilt_departing)
         self._moving_tilt_motor = False
         self._moving_tilt = False
         self._last_command = None
@@ -1999,6 +2018,21 @@ class CoverTimeBased(
         tap — so the base default is False and the option is ignored for them.
         """
         return False
+
+    def _tilt_motor_is_departing(self) -> bool:
+        """Whether a stop now finds the dedicated tilt motor running.
+
+        Its tracker can still read the limit it is leaving, or not have
+        started at all while a start is parked.
+        """
+        return self._has_tilt_motor() and (
+            self.tilt_calc.is_traveling()
+            or (
+                self._moving_tilt_motor
+                and self._startup_delay_task is not None
+                and not self._startup_delay_task.done()
+            )
+        )
 
     def _should_stop_tilt_motor(
         self, tilt_phase_was_active: bool, *, tilt_axis_reported: bool
@@ -2289,9 +2323,9 @@ class CoverTimeBased(
             self.start_auto_updater()
 
         # A _send_* that just energized a relay OFF->ON under
-        # wait_for_relay_feedback parks the start here until that relay's ON echo
-        # (or a timeout), instead of the fixed startup-delay sleep. The variable
-        # Zigbee round-trip then falls outside the tracked travel (issue #231).
+        # wait_for_relay_feedback parks the start here until that relay's ON
+        # echo, so the variable Zigbee round-trip falls outside the tracked
+        # travel (issue #231). With no echo the move never starts.
         if primary_calc is self.travel_calc:
             parked_travel_target = target
         elif coupled_calc is self.travel_calc and coupled_target is not None:
@@ -2300,9 +2334,8 @@ class CoverTimeBased(
             parked_travel_target = self.travel_calc.current_position()
         feedback_entity = self._consume_feedback_arm()
         if feedback_entity is not None:
-            # Stamped here rather than inside the wait: the fallback anchor is
-            # the moment the relay was commanded, not the moment the waiting
-            # coroutine happened to run. Monotonic, like everything the tracker reads.
+            # Stamped here rather than inside the wait, which starts only when
+            # its task runs. Monotonic, like everything the tracker reads.
             commanded_at = time.monotonic()
             self._startup_delay_task = self.hass.async_create_task(
                 self._run_deferred_start(
@@ -2365,9 +2398,12 @@ class CoverTimeBased(
         _movement_started, the reverse/same-direction conflict blocks and
         _cancel_startup_delay_task — treats both deferrals alike.
         """
+        unconfirmed = None
         try:
             anchor = await make_waiter()
             start_callback(base_monotonic=anchor, extra_delay=startup_delay)
+        except RelayNotConfirmedError as err:
+            unconfirmed = err.entity_id
         except asyncio.CancelledError:
             self._log("_run_deferred_start :: cancelled")
             raise
@@ -2377,6 +2413,8 @@ class CoverTimeBased(
             if self._startup_delay_task is asyncio.current_task():
                 self._startup_delay_task = None
                 self._parked_travel_target = None
+        if unconfirmed is not None:
+            await self._give_up_unconfirmed_move(unconfirmed)
 
     def _cancel_delay_task(self):
         """Cancel any active delay task."""
@@ -2386,6 +2424,15 @@ class CoverTimeBased(
             self._delay_task = None
             return True
         return False
+
+    def _revert_assumed_positions(self) -> None:
+        """Put the trackers back where they were before a move that never
+        started assumed a position to be timed from."""
+        # A parked start owes no slat shift, and its origin may be assumed too.
+        self._slat_shift_origin = None
+        self.travel_calc.revert_assumed()
+        if self._has_tilt_support():
+            self.tilt_calc.revert_assumed()
 
     def _cancel_startup_delay_task(self) -> bool:
         """Cancel any active startup delay task; True if one was pending."""

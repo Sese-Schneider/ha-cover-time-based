@@ -276,19 +276,21 @@ class MovementLifecycleMixin(_MixinBase):
             )
         )
 
-    async def _tilt_settle(self) -> None:
+    async def _tilt_settle(self, *, departing: bool = False) -> None:
         """Stop the dedicated tilt motor at the end of a tilt-motor movement.
 
         Mirrors the travel endpoint logic: at the tilt endpoints (0%/100%) the
         tilt motor self-stops on its own limit, so the stop is skipped (and for
         toggle a re-pulse would restart it) — except on hardware that does not
-        self-stop. Mid-tilt always stops.
+        self-stop. Mid-tilt always stops, and so does a motor ``departing`` from
+        an endpoint its tracker still reads.
         """
         current_tilt = (
             self.tilt_calc.current_position() if self._has_tilt_support() else None
         )
         if (
-            current_tilt is not None
+            not departing
+            and current_tilt is not None
             and current_tilt in (0, 100)
             and self._self_stops_at_endpoints()
         ):
@@ -592,7 +594,8 @@ class MovementLifecycleMixin(_MixinBase):
 
         See _handle_stop for ``supersede``.
         """
-        self._cancel_startup_delay_task()
+        if self._cancel_startup_delay_task():
+            self._revert_assumed_positions()
         self._cancel_delay_task()
         self._handle_stop(supersede=supersede)
 

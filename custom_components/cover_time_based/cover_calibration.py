@@ -15,7 +15,7 @@ from homeassistant.const import (
 from homeassistant.exceptions import HomeAssistantError
 
 from .calibration import STEPPED_CALIBRATION_ATTRIBUTES, CalibrationState
-from .const import RELAY_FEEDBACK_TIMEOUT
+from .errors import RelayNotConfirmedError
 
 if TYPE_CHECKING:
     from .cover_host import _CoverHost
@@ -78,6 +78,7 @@ class CalibrationMixin(_MixinBase):
         self._neutralize_tracked_movement()
 
         # Create state only after validation passes
+        self._calibration_unconfirmed_relay = None
         self._calibration = CalibrationState(attribute=attribute, timeout=timeout)
         self._calibration.uses_tilt_motor = self._calibration_uses_tilt_motor(attribute)
         self._calibration.timeout_task = self.hass.async_create_task(
@@ -175,14 +176,48 @@ class CalibrationMixin(_MixinBase):
         )
 
     async def _await_calibration_feedback(self, entity_id: str, field: str) -> None:
-        confirmed = await self._wait_for_relay_echo(entity_id, RELAY_FEEDBACK_TIMEOUT)
-        # None means the relay never confirmed: keep the command-fire baseline,
-        # exactly as it behaves with the option off.
+        calibration = self._calibration
+        try:
+            confirmed = await self._wait_for_relay_echo(
+                entity_id, self._relay_feedback_timeout()
+            )
+        except RelayNotConfirmedError:
+            # A calibration that ended without cancelling this wait must not
+            # take a newer one down with it.
+            if self._calibration is calibration:
+                await self._abort_unconfirmed_calibration(entity_id)
+            return
+        # None means the report carried no time: keep the command-fire baseline.
         if confirmed is not None and self._calibration is not None:
             setattr(self._calibration, field, time.monotonic())
             _LOGGER.debug(
                 "calibration: %s re-baselined on %s confirmation", field, entity_id
             )
+
+    async def _abort_unconfirmed_calibration(self, entity_id: str) -> None:
+        """End a calibration whose relay never confirmed: it would be timing a
+        move that may not have happened."""
+        assert self._calibration is not None
+        self._note_calibration_unconfirmed(entity_id)
+        # This runs on the feedback task, which must not cancel itself.
+        self._calibration.feedback_task = None
+        self._cancel_calibration_tasks()
+        self._restore_calibration_startup_delay()
+        self._calibration = None
+        self._forget_unconfirmed_drive(entity_id)
+        await self._release_unconfirmed_relay(entity_id)
+        self.async_write_ha_state()
+
+    def _note_calibration_unconfirmed(self, entity_id: str) -> None:
+        assert self._calibration is not None
+        self._calibration_unconfirmed_relay = entity_id
+        _LOGGER.warning(
+            "(%s) Calibration of '%s' stopped: %s did not report that it switched"
+            " on, so nothing was measured",
+            self.entity_id,
+            self._calibration.attribute,
+            entity_id,
+        )
 
     async def _calibration_stop(self) -> None:
         assert self._calibration is not None
@@ -482,6 +517,15 @@ class CalibrationMixin(_MixinBase):
             raise HomeAssistantError("No calibration in progress")
 
         cancel = kwargs.get("cancel", False)
+        unconfirmed = None
+        if cancel:
+            # The stop may be a tap, which would start a motor whose start was
+            # lost; that start's own give-up then ends the calibration.
+            await self._await_confirmation_before_stop()
+            if self._calibration is None:
+                return {}
+        elif self._feedback_wait_future is not None:
+            unconfirmed = self._feedback_wait_entity
 
         # Cancel timeout/automation tasks
         self._cancel_calibration_tasks()
@@ -501,7 +545,13 @@ class CalibrationMixin(_MixinBase):
             # Self-stopping hardware got no stop above: it is at rest.
             self._note_travel_motor_stop()
 
-            if not cancel:
+            if unconfirmed is not None:
+                # The test is over, so the cover is at its endpoint, but when
+                # the motor started is unknown: there is no time to report.
+                self._note_calibration_unconfirmed(unconfirmed)
+                self._clear_pending_switch(unconfirmed)
+                self._set_position_after_calibration(self._calibration)
+            elif not cancel:
                 value = self._calculate_calibration_result()
                 result["attribute"] = self._calibration.attribute
                 result["value"] = value
@@ -518,6 +568,8 @@ class CalibrationMixin(_MixinBase):
             self._calibration = None
 
         self.async_write_ha_state()
+        if unconfirmed is not None:
+            raise RelayNotConfirmedError(unconfirmed)
         return result
 
     def _calibration_endpoint(self, calibration=None) -> int | None:

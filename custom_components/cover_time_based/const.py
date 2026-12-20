@@ -132,15 +132,10 @@ CONF_WAIT_FOR_RELAY_FEEDBACK = "wait_for_relay_feedback"
 DEFAULT_WAIT_FOR_RELAY_FEEDBACK = False
 
 # How long a feedback-gated move (wait_for_relay_feedback) waits for its
-# relay's ON confirmation echo before falling back to the command-fire start
-# (issue #231). Generous relative to the few seconds a cold Zigbee mesh takes;
-# the fallback only matters for a relay that never reports its state at all.
-RELAY_FEEDBACK_TIMEOUT = 10.0
-
-# Safety window the awaited relay's pending-echo count lives for while a
-# feedback wait is armed (issue #231). Longer than the wait itself, so a late
-# echo is still filtered as our own rather than read as an external press.
-RELAY_FEEDBACK_PENDING_TIMEOUT = RELAY_FEEDBACK_TIMEOUT + 2.0
+# relay's ON confirmation before the command is taken as lost (issue #231).
+# Also how long that ON is expected as our own echo: a late report must still
+# confirm the move, and none may be expected once the wait has given up.
+RELAY_FEEDBACK_TIMEOUT = 12.0
 
 # Default safety window for a relay's own state-change echoes: after it, an
 # unmatched pending count is dropped so a stale count can never swallow a

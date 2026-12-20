@@ -140,6 +140,8 @@ export const EN = {
   "calibration.cancel": "Cancel",
   "calibration.finish": "Finish",
   "calibration.set_position_first": "Set position to start calibration.",
+  "calibration.unconfirmed":
+    "Calibration stopped: {relay} did not report that it switched on, so nothing was measured.",
   "controls.cover_label": "Cover",
   "controls.tilt_label": "Tilt",
   "controls.open": "Open",
@@ -331,6 +333,8 @@ export const TRANSLATIONS = {
     "calibration.cancel": "Cancelar",
     "calibration.finish": "Concluir",
     "calibration.set_position_first": "Defina a posição para iniciar a calibração.",
+    "calibration.unconfirmed":
+      "Calibração interrompida: {relay} não comunicou que tinha ligado, por isso nada foi medido.",
     "controls.cover_label": "Estore",
     "controls.tilt_label": "Inclinação",
     "controls.open": "Abrir",
@@ -522,6 +526,8 @@ export const TRANSLATIONS = {
     "calibration.cancel": "Anuluj",
     "calibration.finish": "Zakończ",
     "calibration.set_position_first": "Ustaw pozycję, aby rozpocząć kalibrację.",
+    "calibration.unconfirmed":
+      "Kalibracja przerwana: {relay} nie zgłosił włączenia, więc nic nie zmierzono.",
     "controls.cover_label": "Roleta",
     "controls.tilt_label": "Nachylenie",
     "controls.open": "Otwórz",
@@ -713,6 +719,8 @@ export const TRANSLATIONS = {
     "calibration.cancel": "Abbrechen",
     "calibration.finish": "Fertig",
     "calibration.set_position_first": "Setze die Position, um die Kalibrierung zu starten.",
+    "calibration.unconfirmed":
+      "Kalibrierung abgebrochen: {relay} hat nicht gemeldet, dass es eingeschaltet wurde, daher wurde nichts gemessen.",
     "controls.cover_label": "Rollladen",
     "controls.tilt_label": "Neigung",
     "controls.open": "Öffnen",
@@ -907,6 +915,8 @@ export const TRANSLATIONS = {
     "calibration.cancel": "Annulla",
     "calibration.finish": "Fine",
     "calibration.set_position_first": "Imposta la posizione per avviare la calibrazione.",
+    "calibration.unconfirmed":
+      "Calibrazione interrotta: {relay} non ha segnalato di essersi acceso, quindi non è stato misurato nulla.",
     "controls.cover_label": "Tapparella",
     "controls.tilt_label": "Inclinazione",
     "controls.open": "Apri",
@@ -1097,6 +1107,8 @@ export const TRANSLATIONS = {
     "calibration.cancel": "Annuleren",
     "calibration.finish": "Voltooien",
     "calibration.set_position_first": "Stel de positie in om de kalibratie te starten.",
+    "calibration.unconfirmed":
+      "Kalibratie gestopt: {relay} heeft niet gemeld dat het is ingeschakeld, dus er is niets gemeten.",
     "controls.cover_label": "Rolluik",
     "controls.tilt_label": "Kanteling",
     "controls.open": "Openen",
@@ -1287,6 +1299,8 @@ export const TRANSLATIONS = {
     "calibration.cancel": "Annuler",
     "calibration.finish": "Terminer",
     "calibration.set_position_first": "Définissez la position pour démarrer l'étalonnage.",
+    "calibration.unconfirmed":
+      "Étalonnage interrompu : {relay} n'a pas signalé s'être activé, rien n'a donc été mesuré.",
     "controls.cover_label": "Volet",
     "controls.tilt_label": "Inclinaison",
     "controls.open": "Ouvrir",
@@ -1478,6 +1492,8 @@ export const TRANSLATIONS = {
     "calibration.cancel": "Cancelar",
     "calibration.finish": "Terminar",
     "calibration.set_position_first": "Establece la posición para iniciar la calibración.",
+    "calibration.unconfirmed":
+      "Calibración detenida: {relay} no ha informado de que se haya encendido, por lo que no se ha medido nada.",
     "controls.cover_label": "Persiana",
     "controls.tilt_label": "Inclinación",
     "controls.open": "Abrir",
@@ -1671,6 +1687,8 @@ export const TRANSLATIONS = {
     "calibration.cancel": "Cancel·la",
     "calibration.finish": "Finalitza",
     "calibration.set_position_first": "Estableix la posició per iniciar la calibració.",
+    "calibration.unconfirmed":
+      "Calibració aturada: {relay} no ha informat que s'hagi encès, de manera que no s'ha mesurat res.",
     "controls.cover_label": "Persiana",
     "controls.tilt_label": "Inclinació",
     "controls.open": "Obre",
@@ -1861,6 +1879,8 @@ export const TRANSLATIONS = {
     "calibration.cancel": "Zrušit",
     "calibration.finish": "Dokončit",
     "calibration.set_position_first": "Nastavte pozici pro spuštění kalibrace.",
+    "calibration.unconfirmed":
+      "Kalibrace zastavena: {relay} nenahlásil zapnutí, takže nebylo nic změřeno.",
     "controls.cover_label": "Roleta",
     "controls.tilt_label": "Náklon",
     "controls.open": "Otevřít",
@@ -2050,6 +2070,8 @@ export const TRANSLATIONS = {
     "calibration.cancel": "Otkaži",
     "calibration.finish": "Završi",
     "calibration.set_position_first": "Postavite poziciju da biste pokrenuli kalibraciju.",
+    "calibration.unconfirmed":
+      "Kalibracija je zaustavljena: {relay} nije prijavio da se uključio, pa ništa nije izmereno.",
     "controls.cover_label": "Roletna",
     "controls.tilt_label": "Nagib",
     "controls.open": "Otvori",
@@ -2235,6 +2257,7 @@ export const TRANSLATIONS = {
     "calibration.cancel": "ביטול",
     "calibration.finish": "סיום",
     "calibration.set_position_first": "יש להגדיר מיקום כדי להתחיל את הכיול.",
+    "calibration.unconfirmed": "הכיול הופסק: {relay} לא דיווח שהופעל, ולכן שום דבר לא נמדד.",
     "controls.cover_label": "תריס",
     "controls.tilt_label": "הטיה",
     "controls.open": "פתיחה",
@@ -2425,6 +2448,8 @@ export const TRANSLATIONS = {
     "calibration.cancel": "Prekliči",
     "calibration.finish": "Končaj",
     "calibration.set_position_first": "Za začetek kalibracije nastavite položaj.",
+    "calibration.unconfirmed":
+      "Kalibracija ustavljena: {relay} ni sporočil, da se je vklopil, zato ni bilo nič izmerjeno.",
     "controls.cover_label": "Senčilo",
     "controls.tilt_label": "Nagib",
     "controls.open": "Odpri",
@@ -2614,6 +2639,8 @@ export const TRANSLATIONS = {
     "calibration.cancel": "İptal",
     "calibration.finish": "Bitir",
     "calibration.set_position_first": "Kalibrasyonu başlatmak için konumu ayarlayın.",
+    "calibration.unconfirmed":
+      "Kalibrasyon durduruldu: {relay} açıldığını bildirmedi, bu nedenle hiçbir şey ölçülmedi.",
     "controls.cover_label": "Panjur",
     "controls.tilt_label": "Eğim",
     "controls.open": "Aç",

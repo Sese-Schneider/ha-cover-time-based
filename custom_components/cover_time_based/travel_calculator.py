@@ -37,6 +37,7 @@ class TravelCalculator:
     """
 
     __slots__ = (
+        "_assumed_from",
         "_last_known_position",
         "_last_known_position_timestamp",
         "_name",
@@ -76,6 +77,9 @@ class TravelCalculator:
         self._last_known_position_timestamp: float = 0.0
         self._position_confirmed: bool = False
         self._travel_to_position: int | None = None
+        # The state to go back to if a move from an assumed position never
+        # starts; see assume_position.
+        self._assumed_from: tuple | None = None
 
         # 0 is closed, 100 is fully open
         self.position_closed: int = 0
@@ -109,6 +113,7 @@ class TravelCalculator:
 
     def update_position(self, position: int) -> None:
         """Update known position of cover."""
+        self._assumed_from = None
         self._last_known_position = position
         self._last_known_position_timestamp = time.monotonic()
         if position == self._travel_to_position:
@@ -117,11 +122,29 @@ class TravelCalculator:
 
     def clear_position(self) -> None:
         """Clear position to unknown (e.g. after external movement)."""
+        self._assumed_from = None
         self._last_known_position = None
         self._travel_to_position = None
         self._position_confirmed = False
         self.travel_direction = TravelStatus.STOPPED
         self._log_state("clear_position")
+
+    def assume_position(self, position: int) -> None:
+        """Set the position a move is modelled from, until the move starts.
+
+        A forced re-drive, or a move from an unknown position, is timed from
+        the opposite endpoint. That is not where the cover is, so if the move
+        never starts :meth:`revert_assumed` puts the tracker back. Assuming
+        again before then keeps the original state to go back to.
+        """
+        assumed_from = self._assumed_from or self.snapshot()
+        self.set_position(position)
+        self._assumed_from = assumed_from
+
+    def revert_assumed(self) -> None:
+        """Undo :meth:`assume_position`; a no-op once the move has started."""
+        if self._assumed_from is not None:
+            self.restore(self._assumed_from)
 
     def snapshot(self) -> tuple:
         """Capture the mutable tracker state for exception-safe rollback.
@@ -136,6 +159,7 @@ class TravelCalculator:
             self._position_confirmed,
             self._travel_to_position,
             self.travel_direction,
+            self._assumed_from,
         )
 
     def restore(self, snapshot: tuple) -> None:
@@ -146,6 +170,7 @@ class TravelCalculator:
             self._position_confirmed,
             self._travel_to_position,
             self.travel_direction,
+            self._assumed_from,
         ) = snapshot
         self._log_state("restore")
 
@@ -190,6 +215,7 @@ class TravelCalculator:
             self.set_position(_travel_to_position)
             return
         self._halt()
+        self._assumed_from = None
         base = time.monotonic() if base_monotonic is None else base_monotonic
         self._last_known_position_timestamp = base + delay
         self._travel_to_position = _travel_to_position
