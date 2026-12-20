@@ -534,19 +534,13 @@ export function renderInputEntities(card, c) {
         (e) => card._updateLocal({ force_endpoint_redrive: e.target.checked }),
       )}
       ${renderReverseToggle(card, c)}
-      ${
-        // Every relay-driven mode confirms via a relay ON echo; wrapped covers
-        // drive an underlying cover entity, so there is no relay to wait on.
-        (c.control_mode || "switch") !== "wrapped"
-          ? renderToggleWithHelp(
-              card,
-              "wait_for_relay_feedback.label",
-              "wait_for_relay_feedback.helper",
-              c.wait_for_relay_feedback === true,
-              (e) => card._updateLocal({ wait_for_relay_feedback: e.target.checked }),
-            )
-          : ""
-      }
+      ${renderToggleWithHelp(
+        card,
+        "wait_for_relay_feedback.label",
+        "wait_for_relay_feedback.helper",
+        c.wait_for_relay_feedback === true,
+        (e) => card._updateLocal({ wait_for_relay_feedback: e.target.checked }),
+      )}
       ${renderToggleWithHelp(
         card,
         "recalibrate_before_position.label",
