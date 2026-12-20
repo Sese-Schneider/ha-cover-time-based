@@ -130,8 +130,7 @@ class SwitchEchoMixin(_MixinBase):
         self._feedback_wait = FeedbackWait(
             entity_id=entity_id,
             since=time.monotonic(),
-            timeout=RELAY_FEEDBACK_TIMEOUT + self._confirming_press_delay,
-            presses=self._presses_to_confirm,
+            timeout=RELAY_FEEDBACK_TIMEOUT,
             was_off=state is not None and state.state == "off",
             future=asyncio.get_running_loop().create_future(),
         )
@@ -348,30 +347,23 @@ class SwitchEchoMixin(_MixinBase):
         )
         return wait.since if anchor is None else anchor
 
-    def _forget_unconfirmed_drive(self, wait: FeedbackWait) -> None:
+    def _forget_unconfirmed_drive(self, wait: FeedbackWait) -> int | None:
         """Drop what a drive recorded, its relay never having confirmed it.
 
         No report is expected any more, so the next one is a wall press, and
         no stop taps a motor that never started: momentary modes choose the
         relay to tap from the last command. Synchronous, so a command held
         until the wait ended finds all of it gone. Modes that record more
-        extend this.
+        extend this. Returns the limit the motor is still running to, when
+        part of a drive made of several presses was delivered.
         """
         self._clear_pending_switch(wait.entity_id)
         self._note_travel_motor_stop()
         self._last_command = None
-
-    def _limit_still_run_to(self, wait: FeedbackWait) -> int | None:
-        """The limit the motor is running to although the drive was given up.
-
-        Only a drive made of several presses can be part delivered; see
-        single-button mode. Call after _forget_unconfirmed_drive.
-        """
         return None
 
-    def _follow_unfinished_drive(self, wait: FeedbackWait) -> None:
-        """Track a motor that part of a given-up drive left running."""
-        limit = self._limit_still_run_to(wait)
+    def _follow_unfinished_drive(self, wait: FeedbackWait, limit: int | None) -> None:
+        """Track a motor that part of a given-up drive left running to ``limit``."""
         if limit is None:
             return
         self._log("_follow_unfinished_drive :: still running to %d", limit)
@@ -409,8 +401,7 @@ class SwitchEchoMixin(_MixinBase):
         self._handle_stop(supersede=False)
         self._moving_tilt = False
         self._moving_tilt_motor = False
-        self._forget_unconfirmed_drive(wait)
-        self._follow_unfinished_drive(wait)
+        self._follow_unfinished_drive(wait, self._forget_unconfirmed_drive(wait))
         self.async_write_ha_state()
         try:
             # Before any other await: a command let in ahead of the release
@@ -454,9 +445,7 @@ class SwitchEchoMixin(_MixinBase):
         given up, leaving nothing to stop.
 
         Waiting is passive — ``asyncio.wait`` never cancels what it waits on — so
-        the owner keeps its slot, and its own timeout always ends it. A timeout
-        here could fire first, the owner not having started its own yet. With no
-        owner the wait falls back to the future, which needs one.
+        the owner keeps its slot, and its own timeout always ends it.
         """
         if not self._stop_is_a_tap or self._triggered_externally:
             return
@@ -467,10 +456,8 @@ class SwitchEchoMixin(_MixinBase):
             "_await_confirmation_before_stop :: deferring until %s confirms",
             wait.entity_id,
         )
-        if wait.task is not None:
-            await asyncio.wait([wait.task])
-        else:
-            await asyncio.wait([wait.future], timeout=wait.timeout)
+        assert wait.task is not None
+        await asyncio.wait([wait.task])
 
     def _unmark_switch_pending(self, entity_id, count=1):
         """Drop ``count`` pending echo transitions previously marked.
@@ -549,7 +536,9 @@ class SwitchEchoMixin(_MixinBase):
         # (issue #231) is decided from the pending count, and that count is a
         # bound, not an exact ledger: a toggle relay's hardware self-release OFF
         # is deliberately never pre-counted (see _pulse_relay), so it can spend
-        # a later mark. Hence one policy in two halves. A pre-counted ON is the
+        # a later mark. An ON this count rejects is still kept in ``ons_seen``,
+        # which decides at the timeout (see _wait_for_relay_echo). Hence one
+        # policy in two halves. A pre-counted ON is the
         # confirmation only when it leaves no more than the drive's own trailing
         # echoes outstanding — a reversal taps the same relay for its stop and
         # its drive, and the stop's ON landing after the drive armed still has

@@ -23,12 +23,12 @@ class FeedbackWait:
     # When the relay was commanded (monotonic), and how long it has from then.
     since: float
     timeout: float
-    # How many presses the drive makes; see _wait_for_relay_echo.
-    presses: int
     # Whether the relay read off when commanded: an on after that is new.
     was_off: bool
     # Resolved by the confirming report with the time it carried, if any.
     future: asyncio.Future
+    # How many presses the drive makes; see _wait_for_relay_echo.
+    presses: int = 1
     # The time each ON seen during the wait carried, if any.
     ons_seen: list[float | None] = field(default_factory=list)
     # The task that waits, and then starts the move or gives it up.

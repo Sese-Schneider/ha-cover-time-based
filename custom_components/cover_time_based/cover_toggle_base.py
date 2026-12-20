@@ -435,10 +435,10 @@ class ToggleBaseCover(SwitchCoverTimeBased):
         """
         self._last_tilt_direction = None
 
-    def _forget_unconfirmed_drive(self, wait) -> None:
-        super()._forget_unconfirmed_drive(wait)
+    def _forget_unconfirmed_drive(self, wait) -> int | None:
         if wait.entity_id in (self._tilt_open_switch_id, self._tilt_close_switch_id):
             self._last_tilt_direction = None
+        return super()._forget_unconfirmed_drive(wait)
 
     # --- Stale-reappearance guard ---
 

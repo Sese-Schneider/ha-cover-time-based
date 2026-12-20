@@ -15,6 +15,7 @@ from asyncio import sleep
 
 from .const import DIRECTION_CHANGE_DELAY
 from .cover_switch import SwitchCoverTimeBased
+from .feedback_wait import FeedbackWait
 from .single_button_cycle import Action, Phase, plan
 
 # The phase a self-stopping motor is in once it has reached a travel limit.
@@ -155,16 +156,19 @@ class SingleButtonModeCover(SwitchCoverTimeBased):
             and self._arm_relay_feedback(self._open_switch_entity_id)
         )
         self._planned_phases = [self._phase, *phases]
-        self._presses_to_confirm = len(phases)
         self._confirming_press_sent = False
-        self._confirming_press_delay = (len(phases) - 1) * (
-            self._pulse_time + DIRECTION_CHANGE_DELAY
-        )
         if self._removed:
             return
         self._press_task = self.hass.async_create_task(
             self._run_press_sequence(phases, armed=armed)
         )
+
+    def _open_feedback_wait(self, entity_id) -> FeedbackWait:
+        """Allow for the presses sent before the one that starts the motor."""
+        wait = super()._open_feedback_wait(entity_id)
+        wait.presses = len(self._planned_phases) - 1
+        wait.timeout += (wait.presses - 1) * (self._pulse_time + DIRECTION_CHANGE_DELAY)
+        return wait
 
     def _resolve_relay_feedback(self, entity_id, new_val, new_state) -> bool:
         """Ignore the ON of a press before the one that starts the motor.
@@ -176,17 +180,15 @@ class SingleButtonModeCover(SwitchCoverTimeBased):
             entity_id, new_val, new_state
         )
 
-    def _forget_unconfirmed_drive(self, wait) -> None:
+    def _forget_unconfirmed_drive(self, wait) -> int | None:
         """Also take the phase back to the presses the button reported.
 
         Which of them were reported does not matter: each press delivered moves
-        the cycle on by one.
+        the cycle on by one, and the last may have been one that starts the
+        motor.
         """
         super()._forget_unconfirmed_drive(wait)
         self._phase = self._planned_phases[len(wait.ons_seen)]
-
-    def _limit_still_run_to(self, wait) -> int | None:
-        """The last press reported may have been one that starts the motor."""
         return _LIMIT_WHILE_MOVING.get(self._phase) if wait.ons_seen else None
 
     async def _supersede_active_press(self) -> None:

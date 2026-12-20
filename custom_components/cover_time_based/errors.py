@@ -1,7 +1,7 @@
 """Exceptions raised by time-based cover entities.
 
-A leaf module, so every mixin module can import
-it at load time without importing another mixin module.
+A leaf module, so every mixin module can import it at load time without
+importing another mixin module.
 """
 
 from __future__ import annotations

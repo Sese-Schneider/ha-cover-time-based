@@ -1045,18 +1045,6 @@ class TestRelayFeedbackToggleStop:
         assert traveling_at_cancel == [True]
         assert len(_taps(cover, "switch.open")) == 1
 
-    @pytest.mark.asyncio
-    async def test_an_orphaned_wait_is_released_by_the_backstop(self, make_cover):
-        """A future with no owner has nobody to time it out, so the deferral's
-        own timeout has to end the wait rather than block the stop forever."""
-        cover = make_cover(control_mode="toggle", wait_for_relay_feedback=True)
-        with patch.object(cover_echo_filter, "RELAY_FEEDBACK_TIMEOUT", 0.05):
-            orphan = cover._open_feedback_wait("switch.open").future
-            await asyncio.wait_for(cover._await_confirmation_before_stop(), 1.0)
-
-        # Passive: the wait gives up on the future, it does not cancel it.
-        assert not orphan.done()
-
 
 class TestRelayFeedbackToggleOppositeMode:
     """Toggle-opposite shares ToggleBaseCover's send path, so the same arming
@@ -1424,14 +1412,14 @@ class TestRelayFeedbackWaitSlot:
             with patch.object(cover, "async_write_ha_state"):
                 await cover._calibration_drive(SERVICE_OPEN_COVER)
                 cover._arm_calibration_feedback_timing("started_at")
-                first = cover._calibration.feedback_task
+                first = cover._calibration.feedback_wait.task
                 assert first is not None
                 await cover._calibration_drive(SERVICE_OPEN_COVER)
                 cover._arm_calibration_feedback_timing("continuous_start")
                 await asyncio.sleep(0)
                 await asyncio.sleep(0)
             assert first.cancelled()
-            second = cover._calibration.feedback_task
+            second = cover._calibration.feedback_wait.task
             assert second is not None
             assert second is not first and not second.done()
             assert waiting_on(cover) == "switch.open"

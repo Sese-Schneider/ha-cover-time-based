@@ -1180,7 +1180,7 @@ class TestCalibration:
         cover.async_write_ha_state.side_effect = lambda: shown.append(
             cover.extra_state_attributes
         )
-        task = cover._calibration.feedback_task
+        task = cover._calibration.feedback_wait.task
         cover.hass.services.async_call.side_effect = HomeAssistantError("offline")
         await asyncio.wait([task])
 
@@ -1325,6 +1325,105 @@ class TestCommandsInTheSameInstant:
         assert result == {"attribute": "travel_time_open", "value": 0.0}
 
     @pytest.mark.asyncio
+    async def test_two_finishes_just_after_the_report_measure_once(self, make_cover):
+        cover = _make(make_cover, "switch", 0)
+        await cover.start_calibration(attribute="travel_time_open", timeout=300)
+        await asyncio.sleep(0)
+        finishes = [asyncio.create_task(cover.stop_calibration()) for _ in range(2)]
+        await _confirm(cover, "switch.open")
+        outcomes = await asyncio.gather(*finishes, return_exceptions=True)
+
+        assert outcomes[0] == {"attribute": "travel_time_open", "value": 0.0}
+        assert isinstance(outcomes[1], HomeAssistantError)
+        assert str(outcomes[1]) == "No calibration in progress"
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("cancel_first", [True, False])
+    @pytest.mark.parametrize("mode", ["switch", "toggle"])
+    async def test_cancel_and_finish_just_after_the_report(
+        self, make_cover, mode, cancel_first
+    ):
+        """Whichever gets there first ends it; the other finds it ended."""
+        cover = _make(make_cover, mode, 0)
+        await cover.start_calibration(attribute="travel_time_open", timeout=300)
+        await asyncio.sleep(0)
+        stops = {
+            cancel: asyncio.create_task(cover.stop_calibration(cancel=cancel))
+            for cancel in (cancel_first, not cancel_first)
+        }
+        await _confirm(cover, "switch.open")
+        await asyncio.wait(stops.values())
+
+        assert cover._calibration is None
+        assert stops[True].result() == {}
+        # Only a stop that is a tap makes a cancel wait for the report's task.
+        if cancel_first or mode == "switch":
+            assert str(stops[False].exception()) == "No calibration in progress"
+        else:
+            assert stops[False].result()["attribute"] == "travel_time_open"
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("cancel", [True, False])
+    async def test_a_stop_does_not_end_the_calibration_that_replaced_its_own(
+        self, make_cover, cancel
+    ):
+        cover = _make(make_cover, "toggle", 0)
+        await cover.start_calibration(attribute="travel_time_open", timeout=300)
+        await asyncio.sleep(0)
+        stop = asyncio.create_task(cover.stop_calibration(cancel=cancel))
+        await cover._async_switch_state_changed(
+            _echo_event("switch.open", "off", "on", datetime.now(UTC))
+        )
+        await asyncio.sleep(0)
+        assert not stop.done()
+        old, cover._calibration = cover._calibration, None
+        old.timeout_task.cancel()
+        await cover.start_calibration(attribute="min_movement_time", timeout=300)
+        newer = cover._calibration
+        await asyncio.wait([stop])
+
+        assert cover._calibration is newer
+        if cancel:
+            assert stop.result() == {}
+        else:
+            assert str(stop.exception()) == "No calibration in progress"
+        await cover.stop_calibration(cancel=True)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("cancel", [True, False])
+    async def test_a_second_stop_while_the_first_is_pressing(self, make_cover, cancel):
+        """Cancelling inside a press rests before its stop press. A Finish let in
+        meanwhile would record the limit and drop that press; a Cancel would
+        press without the rest."""
+        cover = _button(make_cover, Phase.AT_CLOSED, 0, pulse_time=0.1)
+        with (
+            patch.object(cover_echo_filter, "RELAY_FEEDBACK_TIMEOUT", 5),
+            patch.object(cover_single_button_mode, "DIRECTION_CHANGE_DELAY", 0.1),
+        ):
+            await cover.start_calibration(attribute="travel_time_open", timeout=300)
+            await _turns()
+            await _confirm(cover, "switch.button")
+            first = asyncio.create_task(cover.stop_calibration(cancel=True))
+            await _turns()
+            assert not first.done()
+            second = asyncio.create_task(cover.stop_calibration(cancel=cancel))
+            await _turns()
+            assert second.done()
+            assert len(_taps(cover, "switch.button")) == 1
+            with pytest.raises(HomeAssistantError, match="already in progress"):
+                await cover.start_calibration(attribute="travel_time_open", timeout=300)
+            assert await first == {}
+            await cover._press_task
+
+        if cancel:
+            assert second.result() == {}
+        else:
+            assert str(second.exception()) == "No calibration in progress"
+        assert cover._calibration is None
+        assert cover._phase is Phase.STOPPED_AFTER_UP
+        assert len(_taps(cover, "switch.button")) == 2
+
+    @pytest.mark.asyncio
     async def test_a_cancelled_start_leaves_nothing_waiting(self, make_cover):
         """Cancelled before its first step, a task never runs its clean-up."""
         cover = _make(make_cover, "switch")
@@ -1450,7 +1549,7 @@ class TestPartlyReportedPresses:
             await cover.start_calibration(attribute="travel_time_close", timeout=300)
             await asyncio.sleep(0.05)
             await self._report(cover, datetime.now(UTC))
-            await asyncio.wait([cover._calibration.feedback_task], timeout=2)
+            await asyncio.wait([cover._calibration.feedback_wait.task], timeout=2)
 
         assert cover._calibration is None
         assert cover._phase is Phase.MOVING_UP
@@ -1481,7 +1580,7 @@ class TestCalibrationTiming:
                 await cover._async_switch_state_changed(
                     _echo_event("switch.open", old, new, now)
                 )
-            await asyncio.wait([cover._calibration.feedback_task], timeout=2)
+            await asyncio.wait([cover._calibration.feedback_wait.task], timeout=2)
 
         assert cover._calibration.started_at == pytest.approx(switched, abs=0.05)
 
@@ -1491,7 +1590,7 @@ class TestCalibrationTiming:
         cover = _make(make_cover, "switch", 0)
         with patch.object(cover_echo_filter, "RELAY_FEEDBACK_TIMEOUT", 0.2):
             await cover.start_calibration(attribute="travel_time_open", timeout=0.01)
-            old_wait = cover._calibration.feedback_task
+            old_wait = cover._calibration.feedback_wait.task
             await asyncio.sleep(0.03)
             assert cover._calibration is None
             assert cover._feedback_wait is None

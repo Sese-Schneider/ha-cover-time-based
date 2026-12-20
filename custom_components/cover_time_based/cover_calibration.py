@@ -170,15 +170,15 @@ class CalibrationMixin(_MixinBase):
             return
         # A second drive within one calibration run must not orphan the first
         # wait: it would still be parked on the shared feedback slot.
-        previous = self._calibration.feedback_task
-        if previous is not None and not previous.done():
-            previous.cancel()
+        previous = self._calibration.feedback_wait
+        if previous is not None and previous.task is not None:
+            previous.task.cancel()
         wait = self._open_feedback_wait(entity_id)
         self._calibration.feedback_wait = wait
-        self._calibration.feedback_task = self.hass.async_create_task(
-            self._await_calibration_feedback(wait, field)
+        self._own_feedback_wait(
+            wait,
+            self.hass.async_create_task(self._await_calibration_feedback(wait, field)),
         )
-        self._own_feedback_wait(wait, self._calibration.feedback_task)
 
     async def _await_calibration_feedback(self, wait: FeedbackWait, field: str) -> None:
         calibration = self._calibration
@@ -202,13 +202,12 @@ class CalibrationMixin(_MixinBase):
         move that may not have happened."""
         assert self._calibration is not None
         self._note_calibration_unconfirmed(wait.entity_id)
-        # This runs on the feedback task, which must not cancel itself.
-        self._calibration.feedback_task = None
+        # This runs on the wait's own task, which must not cancel itself.
+        self._calibration.feedback_wait = None
         self._cancel_calibration_tasks()
         self._restore_calibration_startup_delay()
         self._calibration = None
-        self._forget_unconfirmed_drive(wait)
-        self._follow_unfinished_drive(wait)
+        self._follow_unfinished_drive(wait, self._forget_unconfirmed_drive(wait))
         self.async_write_ha_state()
         await self._release_unconfirmed_relay(wait.entity_id)
 
@@ -447,10 +446,11 @@ class CalibrationMixin(_MixinBase):
     def _cancel_calibration_tasks(self) -> None:
         """Cancel any live timeout/automation tasks for the current calibration."""
         assert self._calibration is not None
+        wait = self._calibration.feedback_wait
         for task in (
             self._calibration.timeout_task,
             self._calibration.automation_task,
-            self._calibration.feedback_task,
+            wait.task if wait is not None else None,
         ):
             if task is not None and not task.done():
                 task.cancel()
@@ -460,7 +460,8 @@ class CalibrationMixin(_MixinBase):
         assert self._calibration is not None
         try:
             await sleep(self._calibration.timeout)
-            feedback = self._calibration.feedback_task
+            wait = self._calibration.feedback_wait
+            feedback = wait.task if wait is not None else None
             if (
                 feedback is not None
                 and not feedback.done()
@@ -530,7 +531,8 @@ class CalibrationMixin(_MixinBase):
 
     async def stop_calibration(self, **kwargs):
         """Stop an in-progress calibration test."""
-        if self._calibration is None:
+        calibration = self._calibration
+        if calibration is None:
             raise HomeAssistantError("No calibration in progress")
 
         cancel = kwargs.get("cancel", False)
@@ -539,17 +541,23 @@ class CalibrationMixin(_MixinBase):
             # The stop may be a tap, which would start a motor whose start was
             # lost; that start's own give-up then ends the calibration. The
             # calibration's own timeout must not end it first, unstopped.
-            if self._calibration.timeout_task is not None:
-                self._calibration.timeout_task.cancel()
+            if calibration.timeout_task is not None:
+                calibration.timeout_task.cancel()
             await self._await_confirmation_before_stop()
-            if self._calibration is None:
-                return {}
-        elif (wait := self._calibration.feedback_wait) is not None:
-            if wait.confirmed and wait.task is not None:
+        elif (wait := calibration.feedback_wait) is not None:
+            if wait.confirmed:
                 # Reported, but the task that stamps the start has yet to run.
+                assert wait.task is not None
                 await asyncio.wait([wait.task])
             elif not wait.future.done():
                 unconfirmed = wait.entity_id
+
+        # Another stop may have got here first, or a newer calibration begun.
+        if self._calibration is not calibration or calibration.ending:
+            if cancel:
+                return {}
+            raise HomeAssistantError("No calibration in progress")
+        calibration.ending = True
 
         # Cancel timeout/automation tasks
         self._cancel_calibration_tasks()
@@ -562,7 +570,7 @@ class CalibrationMixin(_MixinBase):
             # it. Cancel always stops: the user is bailing mid-run. So does a
             # stepped test's step still driving the motor, which the cancelled
             # automation task never stops.
-            if self._calibration.step_running:
+            if calibration.step_running:
                 await self._stop_running_calibration_step()
             elif cancel or not self._self_stops_at_endpoints():
                 await self._calibration_stop()
@@ -575,15 +583,15 @@ class CalibrationMixin(_MixinBase):
                 # time to report.
                 self._note_calibration_unconfirmed(unconfirmed)
                 self._clear_pending_switch(unconfirmed)
-                self._set_position_after_calibration(self._calibration)
+                self._set_position_after_calibration(calibration)
             elif not cancel:
                 value = self._calculate_calibration_result()
-                result["attribute"] = self._calibration.attribute
+                result["attribute"] = calibration.attribute
                 result["value"] = value
 
                 # For successful completion, update the tracked position to
                 # reflect where the cover ended up (at an endpoint).
-                self._set_position_after_calibration(self._calibration, value)
+                self._set_position_after_calibration(calibration, value)
         finally:
             # Always undo the startup-delay zeroing and clear the calibration
             # state, even if the relay stop or result computation above

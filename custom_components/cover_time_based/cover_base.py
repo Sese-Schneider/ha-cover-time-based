@@ -138,11 +138,6 @@ class CoverTimeBased(
     # transitions outstanding — anything more is an earlier tap's echo.
     _own_echoes_after_confirming_on = 0
 
-    # A drive made of several presses (single button): how many, and how long
-    # after the command the last one, which starts the motor, goes out.
-    _presses_to_confirm = 1
-    _confirming_press_delay = 0.0
-
     def __init__(
         self,
         device_id,
@@ -525,8 +520,7 @@ class CoverTimeBased(
         await self._cancel_background_pulses()
         still_run_to = None
         if unconfirmed is not None:
-            self._forget_unconfirmed_drive(unconfirmed)
-            still_run_to = self._limit_still_run_to(unconfirmed)
+            still_run_to = self._forget_unconfirmed_drive(unconfirmed)
             travel_driving |= still_run_to is not None
         # A start may have reached the relay before its tracker was armed, so
         # hardware that cannot stop itself always receives a stop. On hardware
@@ -1900,9 +1894,9 @@ class CoverTimeBased(
         not its position: a motor leaving an endpoint still needs a real stop.
         A tracker that has arrived settles without re-pulsing a momentary
         relay at its limit. A deferred start still pending (a feedback-wait or
-        startup-delay tilt) means the relay is energized but tracking has not
-        begun, so the motor is departing and must get a real stop — settling it
-        would let an endpoint self-stop skip swallow a motor leaving its limit.
+        startup-delay tilt) means the relay was commanded but tracking has not
+        begun, so the motor may be departing and must get a real stop — settling
+        it would let an endpoint self-stop skip swallow a motor leaving its limit.
         Cancelling the deferred start also stops a late relay confirmation from
         restarting tracking after the motor is released. On tap hardware a
         relay confirmation is waited out first; if it never comes there is
@@ -1972,12 +1966,11 @@ class CoverTimeBased(
         travel_was_moving = self.travel_calc.is_traveling()
         # A commanded move whose tracker has not started ticking yet is still in
         # flight: is_traveling() is False during the travel_startup_delay window
-        # and during a pulse relay-feedback wait, but the motor is (or is about
-        # to be) running, so a stop landing there must reach the hardware. Read
-        # these two signals directly — _last_command would look "in flight" but
-        # a silent endpoint resync (open-at-100) can leave it set on an idle
-        # cover. Captured before _neutralize_tracked_movement cancels the
-        # startup task below.
+        # and during a pulse relay-feedback wait, but the motor may be running, so
+        # a stop landing there must reach the hardware. Read these two signals
+        # directly — _last_command would look "in flight" but a silent endpoint
+        # resync (open-at-100) can leave it set on an idle cover. Captured before
+        # _neutralize_tracked_movement cancels the startup task below.
         move_in_flight = (
             travel_was_moving
             or (

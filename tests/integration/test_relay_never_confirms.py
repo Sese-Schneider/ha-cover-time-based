@@ -1,8 +1,9 @@
 """A lost command under wait_for_relay_feedback, against a real Home Assistant.
 
-The relays are input_booleans whose ``homeassistant.turn_on`` can be dropped on
-the way, so a wall press made just after the cover gives up is a real state
-change judged by the real echo filter.
+The relays are input_booleans. With the ``relays`` fixture their
+``homeassistant.turn_on`` can be dropped on the way, so a wall press made just
+after the cover gives up is a real state change judged by the real echo filter;
+without it the real service drives them.
 """
 
 from __future__ import annotations
@@ -53,7 +54,7 @@ async def relays(hass, setup_input_booleans):
 
 
 @pytest.fixture
-async def make_cover(hass, relays):
+async def make_cover(hass, setup_input_booleans):
     entries = []
 
     async def _make(**options):
@@ -153,4 +154,40 @@ async def test_a_report_after_a_reload_is_followed(hass, make_cover, relays, mod
 
     assert reloaded.is_opening
     await reloaded.async_stop_cover()
+    await asyncio.sleep(0.15)
+
+
+PROMPT_MODES = ["switch", "toggle", "toggle_opposite", "pulse", "single_button"]
+
+
+async def _within_a_second(condition):
+    async with asyncio.timeout(1):
+        while not condition():
+            await asyncio.sleep(0.01)
+
+
+@pytest.mark.parametrize("mode", PROMPT_MODES)
+async def test_a_prompt_report_starts_the_move(hass, make_cover, mode):
+    """The wait opens only after the command is sent, and these relays report at
+    once: nothing may let the report in between, where it would be missed."""
+    cover = await make_cover(control_mode=mode)
+    await cover.set_known_position(position=0)
+    await hass.services.async_call(
+        "cover", "open_cover", {"entity_id": COVER}, blocking=True
+    )
+
+    await _within_a_second(lambda: cover.is_opening)
+    await cover.async_stop_cover()
+    await asyncio.sleep(0.15)
+
+
+@pytest.mark.parametrize("mode", PROMPT_MODES)
+async def test_a_prompt_report_confirms_a_calibration(hass, make_cover, mode):
+    cover = await make_cover(control_mode=mode)
+    await cover.set_known_position(position=0)
+    await cover.start_calibration(attribute="travel_time_open", timeout=300)
+    wait = cover._calibration.feedback_wait
+
+    await _within_a_second(lambda: wait.confirmed)
+    await cover.stop_calibration(cancel=True)
     await asyncio.sleep(0.15)
