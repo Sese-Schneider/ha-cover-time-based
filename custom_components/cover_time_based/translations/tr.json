@@ -1,0 +1,91 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Zamana dayalı panjur ekle",
+        "description": "Panjurunuz için bir ad seçin. Oluşturduktan sonra tüm ayarları yapılandırmak için bir kontrol paneline **Cover Time Based** kartını ekleyin.",
+        "data": {
+          "name": "Ad"
+        }
+      }
+    }
+  },
+  "issues": {
+    "card_installed": {
+      "title": "Cover Time Based kartını görmek için tarayıcınızı yenileyin",
+      "description": "Cover Time Based kontrol paneli kartı kuruldu. Home Assistant, kontrol paneli kaynaklarını yalnızca sayfa yüklenirken yükler; bu nedenle zaten açık olan tarayıcı oturumlarında sayfayı yeniden yükleyene kadar kart görünmez ve çoğu zaman yalnızca **zorla yenileme** işe yarar. Kartı yüklemek için zorla yenileme yapın (**Ctrl+Shift+R** veya macOS'ta **⌘+Shift+R**); kart hâlâ yapılandırma hatası gösteriyorsa tarayıcınızın önbelleğini temizleyip sayfayı yeniden yükleyin. Kart göründükten sonra bu sorunu yoksayabilirsiniz."
+    },
+    "deprecated_yaml": {
+      "title": "YAML yapılandırması artık önerilmiyor",
+      "description": "Cover Time Based'in YAML ile yapılandırılması artık önerilmiyor ve gelecekteki bir sürümde kaldırılacak.\n\nLütfen YAML yapılandırmasını kaldırın ve panjurlarınızı kullanıcı arayüzünden yeniden oluşturun: **Ayarlar > Cihazlar ve hizmetler > Yardımcılar > Yardımcı oluştur > Cover Time Based**."
+    }
+  },
+  "services": {
+    "set_known_position": {
+      "name": "Panjur konumunu ayarla",
+      "description": "Panjurun mevcut konumunu entegrasyona bildirir. Home Assistant motoru hâlâ çalıştırıyorsa önce motoru durdurur; tek düğme modunda bir uç konum bildirmek, takip edilen döngü aşamasını da yeniden eşitler.",
+      "fields": {
+        "position": {
+          "name": "Konum",
+          "description": "Panjurun 0 ile 100 arasındaki konumu."
+        }
+      }
+    },
+    "set_known_tilt_position": {
+      "name": "Panjur eğim konumunu ayarla",
+      "description": "Panjurun bilinen eğim konumunu entegrasyon içinde ayarlar.",
+      "fields": {
+        "tilt_position": {
+          "name": "Konum",
+          "description": "Panjurun 0 ile 100 arasındaki eğim konumu."
+        }
+      }
+    },
+    "start_calibration": {
+      "name": "Kalibrasyonu başlat",
+      "description": "Bir zamanlama parametresini ölçmek için kalibrasyon testi başlatır. Panjur hareket etmeye başlar — istenen uç konuma ulaşıldığında stop_calibration eylemini çağırın.",
+      "fields": {
+        "entity_id": {
+          "name": "Varlık kimliği",
+          "description": "Kalibre edilecek panjur"
+        },
+        "attribute": {
+          "name": "Öznitelik",
+          "description": "Kalibre edilecek zamanlama parametresi"
+        },
+        "timeout": {
+          "name": "Zaman aşımı",
+          "description": "Saniye cinsinden güvenlik zaman aşımı. stop_calibration zamanında çağrılmazsa kalibrasyon iptal edilir. Durması söylenene kadar çalışan donanım durdurulur; kendi kendine duran donanıma durdurma komutu gönderilmez."
+        },
+        "direction": {
+          "name": "Yön",
+          "description": "Test sırasındaki hareket yönü. Ayarlanmazsa mevcut konuma göre otomatik olarak belirlenir"
+        }
+      }
+    },
+    "stop_calibration": {
+      "name": "Kalibrasyonu durdur",
+      "description": "Devam eden kalibrasyon testini durdurur. İptal edilmedikçe sonucu hesaplar ve yapılandırmaya kaydeder.",
+      "fields": {
+        "entity_id": {
+          "name": "Varlık kimliği",
+          "description": "Kalibre edilen panjur"
+        },
+        "cancel": {
+          "name": "İptal",
+          "description": "Doğru (true) ise test sonuçlarını kaydetmeden siler"
+        }
+      }
+    },
+    "resync": {
+      "name": "Yeniden eşitle",
+      "description": "Fiziksel düğme veya RF kumanda kullanıldıktan sonra panjurun takip edilen konumunu tamamen kapalı veya tamamen açık olarak yeniden eşitler. Tek düğme modunda, set_known_position eyleminin uç konumlarda yaptığı gibi, takip edilen döngü aşamasını da yeniden eşitler. Entegrasyona panjurun gerçek durumunu bildirin.",
+      "fields": {
+        "state": {
+          "name": "Durum",
+          "description": "Panjurun şu anki gerçek durumu."
+        }
+      }
+    }
+  }
+}

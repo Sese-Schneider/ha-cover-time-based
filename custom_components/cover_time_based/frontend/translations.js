@@ -2469,6 +2469,195 @@ export const TRANSLATIONS = {
     "hints.none.travel_time_open": "Kliknite Končaj, ko je senčilo popolnoma odprto.",
     "hints.min_movement_time": "Kliknite Končaj takoj, ko opazite, da se senčilo premika.",
   },
+  tr: {
+    header: "Cover Time Based Yapılandırması",
+    loading: "Yükleniyor...",
+    saving: "Kaydediliyor...",
+    save_failed: "Kaydedilemedi — değer geri alındı",
+    confirm_cancel_calibration:
+      "Bir kalibrasyon sürüyor. Kalibrasyonu iptal edip işleminize devam etmek istiyor musunuz?",
+    create_new: "+ Yeni panjur varlığı oluştur",
+    download_config: "Yapılandırmayı indir",
+    yaml_warning:
+      "Bu varlık YAML yapılandırması kullanıyor ve bu karttan yapılandırılamaz. Lütfen kullanıcı arayüzüne geçin: Ayarlar → Cihazlar ve hizmetler → Yardımcılar → Yardımcı oluştur → Cover Time Based.",
+    load_failed: "Yapılandırma yüklenemedi. Lütfen tekrar deneyin.",
+    admin_required:
+      "Bu kart için yönetici hesabı gerekir. Panjurları yapılandırmak için yönetici olarak oturum açın.",
+    "tabs.device": "Cihaz",
+    "tabs.calibration": "Kalibrasyon",
+    "control_mode.label": "Kontrol modu",
+    "control_mode.wrapped": "Mevcut bir panjur varlığını sarmala",
+    "control_mode.switch": "Anahtar (kalıcı)",
+    "control_mode.pulse": "Darbe (anlık)",
+    "control_mode.toggle": "Geçiş (aynı düğme)",
+    "control_mode.toggle_opposite": "Geçiş (karşı düğme)",
+    "control_mode.single_button": "Tek düğme (döngüsel) (Beta)",
+    "control_mode.pulse_time": "Darbe süresi",
+    "entities.cover_entity": "Panjur varlığı",
+    "position_reporting.label": "Konum bildirimi",
+    "position_reporting.reliable": "Güvenilir konum bildirimi",
+    "position_reporting.reliable_helper":
+      "Sarmalanan panjur güvenilir bir konum bildirir ve gerçek açık/kapalı uç konumlarına ulaşır. Varsayılan seçenek budur; takip edilen konum panjurun gerçek konumundan sapmadığı sürece doğru seçimdir.",
+    "position_reporting.unknown_is_stop":
+      "Güvenilir, ancak yarı yolda durunca “bilinmeyen” gösterir",
+    "position_reporting.unknown_is_stop_helper":
+      "“Güvenilir” seçeneği gibidir, ancak panjur “açılıyor” veya “kapanıyor” durumundan “bilinmeyen” durumuna geçtiğinde konum orada durur. Yarı yolda durdurulduğunda “açık” yerine “bilinmeyen” bildiren panjurlar (ör. Fibaro) için bunu seçin. Hâlâ hareket ederken “bilinmeyen” bildiren panjurlar için kullanmayın.",
+    "position_reporting.unreliable": "Konum güvenilir değil — zamana göre takip et",
+    "position_reporting.unreliable_helper":
+      "Konumu yalnızca zamana göre takip eder ve sarmalanan panjurun bildirdiği konumu yok sayar. Alttaki panjur güvenilir olmayan bir konum bildiriyorsa bunu seçin.",
+    "position_reporting.no_endpoints": "Gerçek uç konum yok — durunca açık/kapalı bildirir",
+    "position_reporting.no_endpoints_helper":
+      "Konum bildirimi olmayan ve yalnızca fiziksel uç konumlarda değil, motor yarı yolda durduğunda da açık/kapalı bildiren panjurlar içindir. Bildirilen “kapalı” durumu, konumu %0'a sıçratmak yerine takibi hesaplanan konumda durdurur.",
+    "position_reporting.command_echo": "Durum son komutu yansıtır",
+    "position_reporting.command_echo_helper":
+      "Açık/kapalı/bilinmeyen durumu gerçek bir uç konum değil, komutun yankısı olan panjurlar (ör. bazı Tuya panjurları) için seçin. Bunlar açılıyor/kapanıyor geçişini ve konumu bildirmez. Durum, açma/kapatma/durdurma komutu olarak değerlendirilir ve konum zamana göre takip edilir.",
+    "position_reporting.ignore_all": "Tüm cihaz bildirimlerini yok say",
+    "position_reporting.ignore_all_helper":
+      "Cihazın ne durumu ne de konumu güvenilirdir. Bildirdiği her şey yok sayılır ve konum yalnızca açma/kapatma zamanlayıcılarına göre takip edilir. Panjuru hareket ettirmenin tek yolu Home Assistant olur — duvar anahtarı veya uzaktan kumandayla yapılan hareketler takip edilmez.",
+    "position_reporting.docs_link": "Daha fazla bilgi edinin",
+    "entities.force_time_based_position": "Zamana dayalı konumlandırmayı zorla",
+    "entities.force_time_based_position_helper":
+      "Varsayılan olarak, sarmalanan panjur konum ayarlamayı destekliyorsa konum ayarlama komutu doğrudan ona gönderilir. Panjurun kendi konum ayarlama desteğini yok sayıp onu süreli açma/kapatma/durdurma komutlarıyla hareket ettirmek için bunu etkinleştirin.",
+    "entities.invert": "Konumu ters çevir",
+    "entities.invert_helper":
+      "Konum eksenini ters çevirir: 100 − sarmalanan panjurun konumu değerini bildirir ve açma ile kapatmanın yerini değiştirir. Ters çalışan panjurlar için kullanın; örneğin dışarı uzatıldığında alttaki varlığın “açık” bildirdiği bir tente. Yalnızca konum eksenini etkiler, eğim mantığı değişmez — lamelleri eğilen jaluziler için değil, yalnızca konumu olan panjurlar (tente/kepenk) için tasarlanmıştır.",
+    "entities.link_to_device": "Sarmalanan panjurun cihaz sayfasında göster",
+    "entities.link_to_device_helper":
+      "Bu panjuru, sarmalanan panjurun ait olduğu cihaza ekler; böylece o cihazın sayfasında listelenir. Home Assistant bu durumda cihazın adını bu panjurun adının önünde gösterebilir.",
+    "entities.switch_entities": "Anahtar varlıkları",
+    "entities.open_switch": "Açma anahtarı",
+    "entities.close_switch": "Kapatma anahtarı",
+    "entities.stop_switch": "Durdurma anahtarı",
+    "entities.switch_entities_pulse": "Anahtar / senaryo varlıkları",
+    "entities.open_switch_pulse": "Açma anahtarı veya senaryosu",
+    "entities.close_switch_pulse": "Kapatma anahtarı veya senaryosu",
+    "entities.stop_switch_pulse": "Durdurma anahtarı veya senaryosu",
+    "entities.button_or_script": "Düğme veya senaryo",
+    "tilt.label": "Eğim modu",
+    "tilt.none": "Desteklenmiyor",
+    "tilt.sequential_close": "Kapanır, ardından lameller kapanır",
+    "tilt.sequential_open": "Kapanır, ardından lameller açılır",
+    "tilt.dual_motor": "Ayrı eğim motoru",
+    "tilt.inline": "Hareketle birlikte eğilir",
+    "tilt_motor.label": "Eğim motoru",
+    "tilt_motor.open_switch": "Eğim açma anahtarı",
+    "tilt_motor.close_switch": "Eğim kapatma anahtarı",
+    "tilt_motor.stop_switch": "Eğim durdurma anahtarı",
+    "tilt_motor.label_pulse": "Eğim motoru (anahtar veya senaryo)",
+    "tilt_motor.open_switch_pulse": "Eğim açma anahtarı veya senaryosu",
+    "tilt_motor.close_switch_pulse": "Eğim kapatma anahtarı veya senaryosu",
+    "tilt_motor.stop_switch_pulse": "Eğim durdurma anahtarı veya senaryosu",
+    "tilt_motor.safe_position": "Güvenli eğim konumu",
+    "tilt_motor.safe_position_helper":
+      "Panjur hareket etmeden önce eğim bu konuma getirilir (100 = tamamen açık)",
+    "tilt_motor.max_allowed_position": "Eğime izin verilen en yüksek konum (isteğe bağlı)",
+    "tilt_motor.max_allowed_helper":
+      "Eğime yalnızca panjur konumu bu değerde veya altındayken izin verilir (0 = kapalı, 100 = açık)",
+    "tilt.close_includes_tilt": "Panjuru kapatmak lamelleri de kapatır",
+    "tilt.close_includes_tilt_helper": "Panjur kapatılırken lameller hareketin sonunda kapanır",
+    "assumed_state.label": "Varsayılan (tahmini) durum",
+    "assumed_state.helper":
+      "Etkinken Home Assistant konumu tahmini olarak kabul eder ve hem açma hem kapatma düğmelerini kullanılabilir tutar. Zamana dayalı hesaplamaya güveniyorsanız ve arayüzün kullanılamayan işlemleri soluk göstermesini istiyorsanız (ör. zaten kapalıyken kapatma) devre dışı bırakın.",
+    "release_relay_after_pulse.label": "Darbeden sonra röleyi kapat (OFF)",
+    "release_relay_after_pulse.helper":
+      "Kapatılana kadar devrede kalan sıradan röleler içindir. Kendiliğinden bırakan geçiş röleleri için devre dışı bırakın. Etkinken entegrasyon, Darbe modunda olduğu gibi darbe süresi dolunca röleyi yeniden kapatır; böylece Home Assistant'tan gelen bir komuttan sonra röle hiçbir zaman çekili kalmaz.",
+    "relay_reports_off.label": "Röle kendi OFF durumunu bildirir",
+    "relay_reports_off.helper":
+      "Darbeden sonra kendini kapatan ve bunu bildiren normal geçiş röleleri için etkin bırakın. Darbeyi kendi içinde üreten ancak kapandığını hiç bildirmeyen, bu yüzden anahtar varlığı ON durumunda takılı kalan donanım kontrollü darbe modülleri (ör. Aqara T2) için devre dışı bırakın. Devre dışıyken entegrasyon her basışta yalnızca tek bir ON komutu gönderir, hiçbir zaman OFF göndermez; böylece her basış, yinelenen komut olmadan tam olarak tek bir tetikleme olur.",
+    "send_endpoint_stop.label": "Uç konumlarda durdurma sinyali gönder",
+    "send_endpoint_stop.helper":
+      "Panjur tamamen açık veya tamamen kapalı konuma ulaştığında durdurma darbesi gönderir. Durdurma komutu alana kadar çalışmaya devam eden kontrol üniteleri için etkin bırakın (aksi halde panjur takılı kalır ve fiziksel düğmeler yanıt vermez). Motorunuz sınırlarında kendiliğinden duruyorsa ve fazladan bir durdurma onu ön ayarlı/favori bir konuma götürüyorsa devre dışı bırakın.",
+    "force_endpoint_redrive.label": "Uç konumlarda açma/kapatmayı her zaman yeniden gönder",
+    "force_endpoint_redrive.helper":
+      "Konum bildirimi olmayan ve harici bir uzaktan kumandayla da hareket ettirilebilen, bu nedenle Home Assistant'ın zaten tamamen açık veya kapalı olduğunu yanlışlıkla sanabileceği panjurlar içindir. Etkinken, açma veya kapatma komutu ya da konumu %0 veya %100 yapma isteği, Home Assistant panjurun zaten orada olduğunu düşünse bile her zaman tam hareket süresi boyunca uygulanır; böylece komutun motora ulaşması garanti edilir. Kendi konumunu bildiren panjurlar için devre dışı bırakın.",
+    "reverse_on_opposite_command.label": "Ters yönde açma/kapatma komutunda yön değiştir",
+    "reverse_on_opposite_command.helper":
+      "Panjur hareket ederken diğer yön için bir açma veya kapatma komutu gelirse yalnızca durdurmak yerine yönünü değiştirir (durdur, kısa süre bekle, geri sür). Hareket yönüyle aynı yöndeki bir komut hareketi sürdürür. “%0/%100 olarak ayarla” komutunu düz bir açma veya kapatma olarak gönderen sesli asistan köprüleri için kullanışlıdır. Yön değiştirmeden yalnızca durdurmak için devre dışı bırakın. Eğim özelliği olan panjurlar her zaman yalnızca durur.",
+    "wait_for_relay_feedback.label": "Takibe başlamadan önce röle onayını bekle",
+    "wait_for_relay_feedback.helper":
+      "Konum zamanlayıcısını komut gönderildiği anda değil, röle devreye girdiğini bildirdiğinde başlatır. Yavaş veya bir süredir boşta olan bir Zigbee/Z-Wave ağında komutun röleye ulaşması saniyeler sürebilir; bu seçenek olmadan bu gecikme hareket olarak sayılır ve takip edilen konum panjurun önüne geçer. Yalnızca rölesi yavaş yanıt veren panjurlarda konum sapıyorsa etkinleştirin.",
+    "skip_stop_when_idle.label": "Zaten duruyorken Durdur komutunu engelle",
+    "skip_stop_when_idle.helper":
+      "Donanımsal “my”/favori ön ayarı olan panjurlar (ör. Somfy RTS) içindir: panjur zaten duruyorken durdurma düğmesine basmak onu bu ön ayara götürür. Etkinken Home Assistant, panjur zaten duruyorken durdurma komutunu iletmez; böylece panjur yerinde kalır. Mevcut davranışı korumak için devre dışı bırakın.",
+    "recalibrate_before_position.label": "Bir konuma gitmeden önce tamamen aç (Beta)",
+    "recalibrate_before_position.helper":
+      "Konum bildirimi olmayan ve uzaktan kumandayla da hareket ettirilebilen panjurlar içindir. Her konum komutundan önce panjuru tamamen açar; böylece hareket, zamanla sapmış bir tahminden değil bilinen bir konumdan başlar. Her hareketin yolunu yaklaşık iki katına çıkarır ve hareketle birlikte veya hareketten sonra eğilen panjurlarda, lamelleri ayarladığınızda panjuru da hareket ettirir.",
+    "resync.label": "Yeniden eşitle",
+    "resync.helper":
+      "Panjur fiziksel düğmeyle veya RF kumandayla hareket ettirildikten sonra entegrasyona gerçek konumunu bildirin. Bu işlem takibi yeniden eşitler ve Home Assistant motoru hâlâ çalıştırıyorsa motoru durdurur; motoru hiçbir zaman çalıştırmaz.",
+    more_info: "Daha fazla bilgi",
+    "timing.travel_attribute_header": "Hareket özniteliği",
+    "timing.tilt_attribute_header": "Eğim özniteliği",
+    "timing.value_header": "Değer",
+    "timing.not_set": "Ayarlı değil",
+    "timing.travel_time_close": "Hareket süresi (kapanma)",
+    "timing.travel_time_open": "Hareket süresi (açılma)",
+    "timing.travel_startup_delay": "Hareket başlangıç gecikmesi",
+    "timing.tilt_time_close": "Eğim süresi (kapanma)",
+    "timing.tilt_time_open": "Eğim süresi (açılma)",
+    "timing.tilt_startup_delay": "Eğim başlangıç gecikmesi",
+    "timing.min_movement_time": "En kısa hareket süresi",
+    "timing.endpoint_runon_time": "Uç konumda ek çalışma süresi",
+    "position.label": "Mevcut konum",
+    "position.helper": "Panjuru bilinen bir uç konuma getirin, ardından konumu ayarlayın.",
+    "position.unknown": "Bilinmeyen",
+    "position.open": "Tamamen açık",
+    "position.closed": "Tamamen kapalı",
+    "position.closed_tilt_open": "Tamamen kapalı, eğim açık",
+    "position.closed_tilt_closed": "Tamamen kapalı, eğim kapalı",
+    "calibration.label": "Zamanlama kalibrasyonu",
+    "calibration.attribute_label": "Öznitelik",
+    "calibration.start": "Başlat",
+    "calibration.active": "Kalibrasyon devam ediyor",
+    "calibration.step": "Adım {step}",
+    "calibration.final_step": "Son adım",
+    "calibration.cancel": "İptal",
+    "calibration.finish": "Bitir",
+    "calibration.set_position_first": "Kalibrasyonu başlatmak için konumu ayarlayın.",
+    "controls.cover_label": "Panjur",
+    "controls.tilt_label": "Eğim",
+    "controls.open": "Aç",
+    "controls.stop": "Durdur",
+    "controls.close": "Kapat",
+    "controls.tilt_open": "Eğimi aç",
+    "controls.tilt_stop": "Eğimi durdur",
+    "controls.tilt_close": "Eğimi kapat",
+    "hints.sequential_close.travel_time_close":
+      "Panjur tamamen açıkken başlayın. Panjur tamamen kapandığında, lameller eğilmeye başlamadan önce Bitir'e tıklayın.",
+    "hints.sequential_close.travel_time_open":
+      "Panjur kapalı ve lameller açıkken başlayın. Panjur tamamen açıldığında Bitir'e tıklayın.",
+    "hints.sequential_close.tilt_time_close":
+      "Panjur kapalı ama lameller açıkken başlayın. Lameller tamamen kapandığında Bitir'e tıklayın.",
+    "hints.sequential_close.tilt_time_open":
+      "Panjur ve lameller kapalıyken başlayın. Lameller açıldığında Bitir'e tıklayın.",
+    "hints.sequential_open.travel_time_close":
+      "Panjur tamamen açık ve lameller kapalıyken başlayın. Panjur tamamen kapandığında, lameller açılmaya başlamadan önce Bitir'e tıklayın.",
+    "hints.sequential_open.travel_time_open":
+      "Panjur ve lameller kapalıyken başlayın. Panjur tamamen açıldığında Bitir'e tıklayın.",
+    "hints.sequential_open.tilt_time_close":
+      "Panjur kapalı ama lameller açıkken başlayın. Lameller tamamen kapandığında Bitir'e tıklayın.",
+    "hints.sequential_open.tilt_time_open":
+      "Panjur ve lameller kapalıyken başlayın. Lameller tamamen açıldığında Bitir'e tıklayın.",
+    "hints.dual_motor.travel_time_close":
+      "Panjur açık ve lameller güvenli konumdayken başlayın. Panjur tamamen kapandığında Bitir'e tıklayın.",
+    "hints.dual_motor.travel_time_open":
+      "Panjur kapalı ve lameller güvenli konumdayken başlayın. Panjur tamamen açıldığında Bitir'e tıklayın.",
+    "hints.dual_motor.tilt_time_close":
+      "Panjur kapalı ve lameller açıkken başlayın. Lameller tamamen kapandığında Bitir'e tıklayın.",
+    "hints.dual_motor.tilt_time_open":
+      "Hem panjur hem lameller kapalıyken başlayın. Lameller tamamen açıldığında Bitir'e tıklayın.",
+    "hints.inline.travel_time_close":
+      "Hem panjur hem lameller tamamen açıkken başlayın. Her ikisi de tamamen kapandığında Bitir'e tıklayın.",
+    "hints.inline.travel_time_open":
+      "Hem panjur hem lameller tamamen kapalıyken başlayın. Her ikisi de tamamen açıldığında Bitir'e tıklayın.",
+    "hints.inline.tilt_time_close":
+      "Lameller tamamen açıkken başlayın. Lameller tamamen kapandığında Bitir'e tıklayın.",
+    "hints.inline.tilt_time_open":
+      "Lameller tamamen kapalıyken başlayın. Lameller tamamen açıldığında Bitir'e tıklayın.",
+    "hints.none.travel_time_close": "Panjur tamamen kapandığında Bitir'e tıklayın.",
+    "hints.none.travel_time_open": "Panjur tamamen açıldığında Bitir'e tıklayın.",
+    "hints.min_movement_time": "Panjurun hareket ettiğini fark eder etmez Bitir'e tıklayın.",
+  },
 };
 
 /**

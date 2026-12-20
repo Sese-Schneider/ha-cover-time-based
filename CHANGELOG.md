@@ -1,3 +1,9 @@
+## 4.17.0 (unreleased)
+
+### Features
+
+- **New translation: Turkish** ([#337](https://github.com/Sese-Schneider/ha-cover-time-based/issues/337)).
+
 ## 4.16.0 (2026-12-06)
 
 ### Features
