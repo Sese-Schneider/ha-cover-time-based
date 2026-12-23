@@ -16,6 +16,7 @@ import os
 import re
 import subprocess
 import sys
+import sysconfig
 import tempfile
 import urllib.request
 from pathlib import Path
@@ -137,7 +138,12 @@ def install_release(channel: str) -> str:
         print(f"::warning::{NEW_HARNESS} lags Home Assistant: using {target}")
     pip_install(f"{HA_PACKAGE}=={target}")
     if uses_new_harness(target):
-        pip_install(f"{NEW_HARNESS}=={target}")
+        # HA leaves some indirect dependencies unpinned, so pip can pick a release
+        # its harness does not work with. HA ships the versions it was tested with.
+        constraints = (
+            Path(sysconfig.get_path("purelib")) / HA_PACKAGE / "package_constraints.txt"
+        )
+        pip_install(f"{NEW_HARNESS}=={target}", "-c", str(constraints))
     else:
         pip_install(OLD_HARNESS)
     return target
