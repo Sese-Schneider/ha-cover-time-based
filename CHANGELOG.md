@@ -3,7 +3,7 @@
 ### Features
 
 - **New translation: Turkish** ([#337](https://github.com/Sese-Schneider/ha-cover-time-based/issues/337)).
-- **The "Single button (cycling)" control mode and the "Fully open before moving to a position" option are no longer labelled Beta.** Nothing about how they work has changed.
+- **The "Single button (cycling)" control mode and the "Fully open before moving to a position" option are no longer labelled Beta** ([#346](https://github.com/Sese-Schneider/ha-cover-time-based/pull/346)). Nothing about how they work has changed.
 
 ### Fixes
 
