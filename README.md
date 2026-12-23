@@ -165,7 +165,7 @@ detail. A blank cell means the option is not shown for that mode.
 | [Assumed state](#assumed-state) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | [Always re-send at the endpoints](#always-re-send-openclose-at-the-endpoints) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | [Reverse on an opposite open/close](#reverse-on-an-opposite-openclose) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| [Fully open before position (Beta)](#fully-open-before-moving-to-a-position-beta) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [Fully open before position](#fully-open-before-moving-to-a-position) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | [Tilt](#tilt) | ✓ | ✓ | ✓ | ✓ | ✓ | |
 
 The switch-based modes (Switch, Pulse, and the two Toggle modes) are described
@@ -451,11 +451,9 @@ favourite position.
 ### Controlling a cover with a single button
 
 Choose **Single button (cycling)** for a motor with only one control input — no
-separate open and close relays, just one line to pulse. This mode is currently
-in **Beta** (it is labelled as such in the control-mode picker) while its
-behaviour settles. Select the switch or
-`script` entity that drives it as the **Button or script**. Each press advances a fixed
-cycle, and the motor stops itself at its physical limits:
+separate open and close relays, just one line to pulse. Select the switch or
+`script` entity that drives it as the **Button or script**. Each press advances a
+fixed cycle, and the motor stops itself at its physical limits:
 
 | The cover is... | The next press... |
 | --- | --- |
@@ -629,7 +627,7 @@ Covers with tilt always keep the in-motion stop for an open or close, because th
 slat restore that follows a stop would be skipped; a position of 0% or 100% still
 re-targets them. The switch is hidden for them.
 
-#### Fully open before moving to a position (Beta)
+#### Fully open before moving to a position
 
 The companion to **Always re-send open/close at the endpoints**, for the same
 hardware, but for **set position** rather than open and close. A cover with no feedback that a remote can
@@ -642,8 +640,7 @@ only then moves to the position you asked for.
 It is **off** by default because it is expensive: each move costs a full open
 plus the run back down, up to roughly twice the full travel time however small
 the change. On the inline and sequential tilt modes, where the slats share the
-travel motor, it also means adjusting the slats moves the whole cover. This
-feature is new and its behaviour may still change.
+travel motor, it also means adjusting the slats moves the whole cover.
 
 ## Calibration
 

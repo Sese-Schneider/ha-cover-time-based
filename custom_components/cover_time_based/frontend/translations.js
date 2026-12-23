@@ -19,7 +19,7 @@ export const EN = {
   "control_mode.pulse": "Pulse (momentary)",
   "control_mode.toggle": "Toggle (same button)",
   "control_mode.toggle_opposite": "Toggle (opposite button)",
-  "control_mode.single_button": "Single button (cycling) (Beta)",
+  "control_mode.single_button": "Single button (cycling)",
   "control_mode.pulse_time": "Pulse time",
   "entities.cover_entity": "Cover Entity",
   "position_reporting.label": "Position reporting",
@@ -105,7 +105,7 @@ export const EN = {
   "skip_stop_when_idle.label": "Don't send Stop when already stopped",
   "skip_stop_when_idle.helper":
     'For shutters with a hardware "my"/favourite preset (e.g. Somfy RTS): pressing stop while the shutter is already stopped drives it to that preset. When on, Home Assistant does not forward the stop while the cover is already stopped, so the shutter stays put. Leave off to keep the current behaviour.',
-  "recalibrate_before_position.label": "Fully open before moving to a position (Beta)",
+  "recalibrate_before_position.label": "Fully open before moving to a position",
   "recalibrate_before_position.helper":
     "For covers with no position feedback that a remote can also move. Drives the cover fully open before each position command, so the move starts from a known position instead of a drifted guess. Roughly doubles the travel of every move, and on inline or sequential tilt it moves the cover when you adjust the slats.",
   "resync.label": "Resync",
@@ -210,7 +210,7 @@ export const TRANSLATIONS = {
     "control_mode.pulse": "Pulso (momentâneo)",
     "control_mode.toggle": "Alternar (mesmo botão)",
     "control_mode.toggle_opposite": "Alternar (botão oposto)",
-    "control_mode.single_button": "Botão único (cíclico) (Beta)",
+    "control_mode.single_button": "Botão único (cíclico)",
     "control_mode.pulse_time": "Duração do pulso",
     "entities.cover_entity": "Entidade de Estore",
     "position_reporting.label": "Reporte de posição",
@@ -298,7 +298,7 @@ export const TRANSLATIONS = {
     "skip_stop_when_idle.label": "Não enviar Parar quando já está parado",
     "skip_stop_when_idle.helper":
       'Para estores com uma predefinição "my"/favorita integrada (por exemplo, Somfy RTS): premir parar com o estore já parado envia-o para essa predefinição. Quando ativado, o Home Assistant não encaminha o comando de parar enquanto o estore já está parado, pelo que este permanece no lugar. Deixe desativado para manter o comportamento atual.',
-    "recalibrate_before_position.label": "Abrir totalmente antes de mover para uma posição (Beta)",
+    "recalibrate_before_position.label": "Abrir totalmente antes de mover para uma posição",
     "recalibrate_before_position.helper":
       "Para estores sem retorno de posição que também podem ser movidos por um telecomando. Antes de cada comando de definir posição, move primeiro o estore para totalmente aberto, para que o movimento comece a partir de uma posição conhecida em vez de uma estimativa desviada. Isto duplica, grosso modo, o tempo de deslocamento de cada movimento e, na inclinação durante o deslocamento ou na inclinação sequencial, ajustar as lâminas também move o estore.",
     "resync.label": "Ressincronizar",
@@ -401,7 +401,7 @@ export const TRANSLATIONS = {
     "control_mode.pulse": "Impuls (chwilowy)",
     "control_mode.toggle": "Przełączanie (ten sam przycisk)",
     "control_mode.toggle_opposite": "Przełączanie (przeciwny przycisk)",
-    "control_mode.single_button": "Jeden przycisk (cykliczny) (Beta)",
+    "control_mode.single_button": "Jeden przycisk (cykliczny)",
     "control_mode.pulse_time": "Czas impulsu",
     "entities.cover_entity": "Encja rolety",
     "position_reporting.label": "Zgłaszanie pozycji",
@@ -491,7 +491,7 @@ export const TRANSLATIONS = {
     "skip_stop_when_idle.label": "Nie wysyłaj polecenia Zatrzymaj, gdy roleta już stoi",
     "skip_stop_when_idle.helper":
       'Dla rolet ze sprzętową zaprogramowaną pozycją "my"/ulubioną (np. Somfy RTS): naciśnięcie zatrzymania, gdy roleta już stoi, przesuwa ją do tej pozycji. Po włączeniu Home Assistant nie przekazuje polecenia zatrzymania, gdy roleta już stoi, więc pozostaje ona na miejscu. Pozostaw wyłączone, aby zachować obecne zachowanie.',
-    "recalibrate_before_position.label": "Otwórz w pełni przed przejściem do pozycji (Beta)",
+    "recalibrate_before_position.label": "Otwórz w pełni przed przejściem do pozycji",
     "recalibrate_before_position.helper":
       "Dla rolet bez informacji zwrotnej o pozycji, które mogą być poruszane również pilotem. Przed każdym poleceniem ustawienia pozycji najpierw otwiera roletę w pełni, dzięki czemu ruch zaczyna się od znanej pozycji, a nie od nieaktualnego przybliżenia. Z grubsza podwaja czas ruchu przy każdym przesunięciu, a przy nachyleniu w trakcie ruchu lub nachyleniu sekwencyjnym regulacja listew porusza także samą roletę.",
     "resync.label": "Resynchronizacja",
@@ -593,7 +593,7 @@ export const TRANSLATIONS = {
     "control_mode.pulse": "Impuls (tastend)",
     "control_mode.toggle": "Umschalten (gleiche Taste)",
     "control_mode.toggle_opposite": "Umschalten (entgegengesetzte Taste)",
-    "control_mode.single_button": "Einzelne Taste (zyklisch) (Beta)",
+    "control_mode.single_button": "Einzelne Taste (zyklisch)",
     "control_mode.pulse_time": "Impulsdauer",
     "entities.cover_entity": "Rollladen-Entität",
     "position_reporting.label": "Positionsmeldung",
@@ -683,8 +683,7 @@ export const TRANSLATIONS = {
     "skip_stop_when_idle.label": "Stopp nicht senden, wenn bereits gestoppt",
     "skip_stop_when_idle.helper":
       "Für Rollläden mit einer hardwareseitigen „my“/Favoriten-Voreinstellung (z. B. Somfy RTS): Ein Stopp bei bereits stehendem Rollladen fährt ihn in diese Voreinstellung. Wenn aktiviert, leitet Home Assistant den Stopp nicht weiter, solange der Rollladen bereits steht, sodass er an Ort und Stelle bleibt. Zum Beibehalten des bisherigen Verhaltens deaktiviert lassen.",
-    "recalibrate_before_position.label":
-      "Vor einer Positionsfahrt zuerst vollständig öffnen (Beta)",
+    "recalibrate_before_position.label": "Vor einer Positionsfahrt zuerst vollständig öffnen",
     "recalibrate_before_position.helper":
       "Für Rollläden ohne Positionsrückmeldung, die sich auch per Fernbedienung bewegen lassen. Fährt den Rollladen vor jedem Positionsbefehl zuerst vollständig auf, sodass die Fahrt von einer bekannten Position statt von einer abgedrifteten Schätzung beginnt. Verdoppelt dadurch etwa die Fahrzeit jeder Fahrt, und bei Neigung während der Fahrt oder bei sequenzieller Neigung bewegt sich der Rollladen mit, sobald du die Lamellen verstellst.",
     "resync.label": "Neuausrichtung",
@@ -789,7 +788,7 @@ export const TRANSLATIONS = {
     "control_mode.pulse": "Impulso (momentaneo)",
     "control_mode.toggle": "Commutazione (stesso pulsante)",
     "control_mode.toggle_opposite": "Commutazione (pulsante opposto)",
-    "control_mode.single_button": "Pulsante singolo (ciclico) (Beta)",
+    "control_mode.single_button": "Pulsante singolo (ciclico)",
     "control_mode.pulse_time": "Durata dell'impulso",
     "entities.cover_entity": "Entità tapparella",
     "position_reporting.label": "Segnalazione della posizione",
@@ -880,7 +879,7 @@ export const TRANSLATIONS = {
     "skip_stop_when_idle.label": "Non inviare Stop quando è già fermo",
     "skip_stop_when_idle.helper":
       'Per tapparelle con una preimpostazione hardware "my"/preferita (ad esempio Somfy RTS): premere stop quando la tapparella è già ferma la porta a quella posizione. Quando attivo, Home Assistant non inoltra il comando di stop mentre la tapparella è già ferma, così resta al suo posto. Lascia disattivato per mantenere il comportamento attuale.',
-    "recalibrate_before_position.label": "Apri completamente prima di spostare in posizione (Beta)",
+    "recalibrate_before_position.label": "Apri completamente prima di spostare in posizione",
     "recalibrate_before_position.helper":
       "Per le tapparelle senza retroazione di posizione che possono essere spostate anche da un telecomando. Porta la tapparella in apertura completa prima di ogni comando di posizionamento, così il movimento parte da una posizione nota anziché da una stima alla deriva. Raddoppia circa il tempo di corsa di ogni movimento e, con l'inclinazione durante la corsa o quella sequenziale, muove la tapparella anche quando regoli le lamelle.",
     "resync.label": "Risincronizza",
@@ -982,7 +981,7 @@ export const TRANSLATIONS = {
     "control_mode.pulse": "Puls (momentaan)",
     "control_mode.toggle": "Omschakelen (zelfde knop)",
     "control_mode.toggle_opposite": "Omschakelen (tegenovergestelde knop)",
-    "control_mode.single_button": "Enkele knop (cyclisch) (Beta)",
+    "control_mode.single_button": "Enkele knop (cyclisch)",
     "control_mode.pulse_time": "Pulsduur",
     "entities.cover_entity": "Rolluikentiteit",
     "position_reporting.label": "Positierapportage",
@@ -1071,8 +1070,7 @@ export const TRANSLATIONS = {
     "skip_stop_when_idle.label": "Stop niet versturen als al gestopt",
     "skip_stop_when_idle.helper":
       'Voor rolluiken met een ingebouwde "my"/favoriete voorinstelling (bijvoorbeeld Somfy RTS): op stop drukken terwijl het rolluik al stilstaat, verplaatst het naar die voorinstelling. Wanneer ingeschakeld stuurt Home Assistant het stopcommando niet door zolang het rolluik al stilstaat, zodat het blijft staan. Laat uit om het huidige gedrag te behouden.',
-    "recalibrate_before_position.label":
-      "Volledig openen voordat naar een positie wordt bewogen (Beta)",
+    "recalibrate_before_position.label": "Volledig openen voordat naar een positie wordt bewogen",
     "recalibrate_before_position.helper":
       "Voor rolluiken zonder positieterugkoppeling die ook door een afstandsbediening bewogen kunnen worden. Beweegt het rolluik vóór elk positiecommando eerst volledig open, zodat de beweging start vanaf een bekende positie in plaats van een afgedwaalde schatting. Verdubbelt daarmee ongeveer de looptijd van elke beweging, en bij kantelen tijdens de beweging of sequentieel kantelen beweegt het rolluik mee zodra je de lamellen verstelt.",
     "resync.label": "Hersynchroniseren",
@@ -1174,7 +1172,7 @@ export const TRANSLATIONS = {
     "control_mode.pulse": "Impulsion (momentanée)",
     "control_mode.toggle": "Bascule (même bouton)",
     "control_mode.toggle_opposite": "Bascule (bouton opposé)",
-    "control_mode.single_button": "Bouton unique (cyclique) (Bêta)",
+    "control_mode.single_button": "Bouton unique (cyclique)",
     "control_mode.pulse_time": "Durée de l'impulsion",
     "entities.cover_entity": "Entité de volet",
     "position_reporting.label": "Rapport de position",
@@ -1264,7 +1262,7 @@ export const TRANSLATIONS = {
     "skip_stop_when_idle.label": "Ne pas envoyer Arrêt quand déjà arrêté",
     "skip_stop_when_idle.helper":
       "Pour les volets dotés d'un préréglage matériel \"my\"/favori (par exemple Somfy RTS) : appuyer sur arrêt alors que le volet est déjà arrêté l'envoie vers ce préréglage. Une fois activé, Home Assistant ne transmet pas l'arrêt tant que le volet est déjà arrêté, de sorte qu'il reste en place. Laissez désactivé pour conserver le comportement actuel.",
-    "recalibrate_before_position.label": "Ouvrir complètement avant d'aller à une position (Bêta)",
+    "recalibrate_before_position.label": "Ouvrir complètement avant d'aller à une position",
     "recalibrate_before_position.helper":
       "Pour les volets sans retour de position qu'une télécommande peut aussi actionner. Ouvre complètement le volet avant chaque commande de position, afin que le mouvement parte d'une position connue plutôt que d'une estimation partie à la dérive. Cela double à peu près la course de chaque mouvement et, avec une inclinaison pendant la course ou une inclinaison séquentielle, le volet bouge lorsque vous réglez les lames.",
     "resync.label": "Resynchroniser",
@@ -1366,7 +1364,7 @@ export const TRANSLATIONS = {
     "control_mode.pulse": "Impulso (momentáneo)",
     "control_mode.toggle": "Alternar (mismo botón)",
     "control_mode.toggle_opposite": "Alternar (botón opuesto)",
-    "control_mode.single_button": "Botón único (cíclico) (Beta)",
+    "control_mode.single_button": "Botón único (cíclico)",
     "control_mode.pulse_time": "Duración del impulso",
     "entities.cover_entity": "Entidad de persiana",
     "position_reporting.label": "Informe de posición",
@@ -1456,7 +1454,7 @@ export const TRANSLATIONS = {
     "skip_stop_when_idle.label": "No enviar Detener cuando ya está detenido",
     "skip_stop_when_idle.helper":
       'Para persianas con un preajuste de hardware "my"/favorito (por ejemplo, Somfy RTS): pulsar detener con la persiana ya detenida la lleva a ese preajuste. Cuando está activado, Home Assistant no reenvía la orden de detener mientras la persiana ya está detenida, por lo que permanece en su sitio. Déjalo desactivado para mantener el comportamiento actual.',
-    "recalibrate_before_position.label": "Abrir totalmente antes de mover a una posición (Beta)",
+    "recalibrate_before_position.label": "Abrir totalmente antes de mover a una posición",
     "recalibrate_before_position.helper":
       "Para persianas sin realimentación de posición que un mando a distancia también puede mover. Abre la persiana por completo antes de cada comando de posición, para que el movimiento parta de una posición conocida en lugar de una estimación desviada. Duplica aproximadamente el recorrido de cada movimiento y, con la inclinación durante el recorrido o la inclinación secuencial, mueve la persiana cuando ajustas las lamas.",
     "resync.label": "Resincronizar",
@@ -1561,7 +1559,7 @@ export const TRANSLATIONS = {
     "control_mode.pulse": "Impuls (momentani)",
     "control_mode.toggle": "Commutació (mateix botó)",
     "control_mode.toggle_opposite": "Commutació (botó oposat)",
-    "control_mode.single_button": "Botó únic (cíclic) (Beta)",
+    "control_mode.single_button": "Botó únic (cíclic)",
     "control_mode.pulse_time": "Durada de l'impuls",
     "entities.cover_entity": "Entitat de persiana",
     "position_reporting.label": "Informe de posició",
@@ -1651,7 +1649,7 @@ export const TRANSLATIONS = {
     "skip_stop_when_idle.label": "No enviïs Atura quan ja està aturada",
     "skip_stop_when_idle.helper":
       "Per a persianes amb una predefinició \"my\"/preferida de maquinari (per exemple, Somfy RTS): prémer atura amb la persiana ja aturada la porta a aquesta predefinició. Quan està activat, el Home Assistant no reenvia l'ordre d'aturada mentre la persiana ja està aturada, de manera que roman al lloc. Deixa-ho desactivat per mantenir el comportament actual.",
-    "recalibrate_before_position.label": "Obre del tot abans de moure's a una posició (Beta)",
+    "recalibrate_before_position.label": "Obre del tot abans de moure's a una posició",
     "recalibrate_before_position.helper":
       "Per a persianes sense realimentació de posició que un comandament a distància també pot moure. Obre la persiana del tot abans de cada ordre de posició, perquè el moviment parteixi d'una posició coneguda en lloc d'una estimació desviada. Duplica aproximadament el recorregut de cada moviment i, amb la inclinació durant el recorregut o la inclinació seqüencial, mou la persiana quan ajustes les lamel·les.",
     "resync.label": "Resincronitza",
@@ -1756,7 +1754,7 @@ export const TRANSLATIONS = {
     "control_mode.pulse": "Impulz (dočasný)",
     "control_mode.toggle": "Přepínání (stejné tlačítko)",
     "control_mode.toggle_opposite": "Přepínání (opačné tlačítko)",
-    "control_mode.single_button": "Jedno tlačítko (cyklické) (Beta)",
+    "control_mode.single_button": "Jedno tlačítko (cyklické)",
     "control_mode.pulse_time": "Doba impulzu",
     "entities.cover_entity": "Entita rolety",
     "position_reporting.label": "Hlášení pozice",
@@ -1844,7 +1842,7 @@ export const TRANSLATIONS = {
     "skip_stop_when_idle.label": "Neposílat Stop, když už stojí",
     "skip_stop_when_idle.helper":
       'Pro rolety s hardwarovou předvolbou "my"/oblíbenou (např. Somfy RTS): stisknutí zastavení, když roleta již stojí, ji přesune do této předvolby. Když je zapnuto, Home Assistant nepředává příkaz k zastavení, dokud roleta již stojí, takže zůstane na místě. Ponechte vypnuté pro zachování stávajícího chování.',
-    "recalibrate_before_position.label": "Před přesunem na pozici plně otevřít (Beta)",
+    "recalibrate_before_position.label": "Před přesunem na pozici plně otevřít",
     "recalibrate_before_position.helper":
       "Pro rolety bez zpětné vazby pozice, kterými může pohybovat i dálkový ovladač. Před každým příkazem na pozici roletu plně otevře, takže pohyb začíná ze známé pozice místo z odchýleného odhadu. Zhruba zdvojnásobí dráhu každého pohybu a u současného nebo sekvenčního náklonu pohne roletou, když upravujete lamely.",
     "resync.label": "Resynchronizace",
@@ -1946,7 +1944,7 @@ export const TRANSLATIONS = {
     "control_mode.pulse": "Impuls (trenutni)",
     "control_mode.toggle": "Naizmenično (isto dugme)",
     "control_mode.toggle_opposite": "Naizmenično (suprotno dugme)",
-    "control_mode.single_button": "Jedno dugme (ciklično) (Beta)",
+    "control_mode.single_button": "Jedno dugme (ciklično)",
     "control_mode.pulse_time": "Trajanje impulsa",
     "entities.cover_entity": "Entitet roletne",
     "position_reporting.label": "Prijavljivanje pozicije",
@@ -2035,7 +2033,7 @@ export const TRANSLATIONS = {
     "skip_stop_when_idle.label": "Ne šalji Stop kada je već zaustavljeno",
     "skip_stop_when_idle.helper":
       'Za roletne sa hardverskom "my"/omiljenom postavkom (npr. Somfy RTS): pritisak na stop dok je roletna već zaustavljena pomera je na tu postavku. Kada je uključeno, Home Assistant ne prosleđuje komandu za zaustavljanje dok je roletna već zaustavljena, pa ostaje na mestu. Ostavite isključeno da biste zadržali trenutno ponašanje.',
-    "recalibrate_before_position.label": "Potpuno otvori pre pomeranja na poziciju (Beta)",
+    "recalibrate_before_position.label": "Potpuno otvori pre pomeranja na poziciju",
     "recalibrate_before_position.helper":
       "Za roletne bez povratne informacije o poziciji koje daljinski upravljač takođe može da pomera. Pre svake komande za poziciju roletnu potpuno otvara, pa kretanje počinje od poznate pozicije umesto od izmaknute procene. Otprilike udvostručuje kretanje pri svakom pomeranju, a kod istovremenog ili sekvencijalnog nagiba pomera roletnu kada podešavate lamele.",
     "resync.label": "Ponovna sinhronizacija",
@@ -2136,7 +2134,7 @@ export const TRANSLATIONS = {
     "control_mode.pulse": "פולס (רגעי)",
     "control_mode.toggle": "החלפת מצב (אותו לחצן)",
     "control_mode.toggle_opposite": "החלפת מצב (לחצן נגדי)",
-    "control_mode.single_button": "לחצן יחיד (מחזורי) (בטא)",
+    "control_mode.single_button": "לחצן יחיד (מחזורי)",
     "control_mode.pulse_time": "משך הפולס",
     "entities.cover_entity": "ישות תריס",
     "position_reporting.label": "דיווח מיקום",
@@ -2222,7 +2220,7 @@ export const TRANSLATIONS = {
     "skip_stop_when_idle.label": "לא לשלוח עצירה כשהתריס כבר עצור",
     "skip_stop_when_idle.helper":
       'לתריסים עם מיקום מועדף "my" בחומרה (למשל Somfy RTS): לחיצה על עצירה כשהתריס כבר עצור מזיזה אותו למיקום המועדף. כשהאפשרות מופעלת, Home Assistant אינו מעביר את פקודת העצירה כשהתריס כבר עצור, כך שהוא נשאר במקומו. יש להשאיר כבוי כדי לשמור על ההתנהגות הנוכחית.',
-    "recalibrate_before_position.label": "פתיחה מלאה לפני מעבר למיקום (בטא)",
+    "recalibrate_before_position.label": "פתיחה מלאה לפני מעבר למיקום",
     "recalibrate_before_position.helper":
       "לתריסים ללא משוב מיקום שגם שלט רחוק יכול להזיז. פותח את התריס לגמרי לפני כל פקודת מיקום, כך שהתנועה מתחילה ממיקום ידוע ולא מהערכה שסטתה. מכפיל בערך את התנועה של כל הזזה, ובהטיה משולבת או רציפה הוא מזיז את התריס כשמכוונים את הרפפות.",
     "resync.label": "סנכרון מחדש",
@@ -2323,7 +2321,7 @@ export const TRANSLATIONS = {
     "control_mode.pulse": "Impulz (kratek pritisk)",
     "control_mode.toggle": "Preklop (isti gumb)",
     "control_mode.toggle_opposite": "Preklop (nasprotni gumb)",
-    "control_mode.single_button": "En gumb (izmenično) (Beta)",
+    "control_mode.single_button": "En gumb (izmenično)",
     "control_mode.pulse_time": "Trajanje impulza",
     "entities.cover_entity": "Entiteta senčila",
     "position_reporting.label": "Sporočanje položaja",
@@ -2413,7 +2411,7 @@ export const TRANSLATIONS = {
     "skip_stop_when_idle.label": "Ne pošlji ustavitve, ko senčilo že miruje",
     "skip_stop_when_idle.helper":
       'Za rolete s strojno prednastavljenim priljubljenim položajem "my" (npr. Somfy RTS): pritisk na ustavitev, ko roleta že miruje, jo premakne v ta položaj. Ko je vklopljeno, Home Assistant ustavitve ne posreduje, kadar senčilo že miruje, zato roleta ostane na mestu. Pustite izklopljeno, če želite ohraniti dosedanje delovanje.',
-    "recalibrate_before_position.label": "Pred premikom na položaj popolnoma odpri (Beta)",
+    "recalibrate_before_position.label": "Pred premikom na položaj popolnoma odpri",
     "recalibrate_before_position.helper":
       "Za senčila brez povratne informacije o položaju, ki jih lahko premika tudi daljinec. Pred vsakim ukazom za položaj senčilo popolnoma odpre, tako da se premik začne z znanega položaja namesto z ocene, ki se je sčasoma oddaljila od dejanskega. Približno podvoji pot vsakega premika, pri sočasnem ali zaporednem nagibu pa senčilo premakne, ko nastavljate lamele.",
     "resync.label": "Ponovna sinhronizacija",
@@ -2516,7 +2514,7 @@ export const TRANSLATIONS = {
     "control_mode.pulse": "Darbe (anlık)",
     "control_mode.toggle": "Geçiş (aynı düğme)",
     "control_mode.toggle_opposite": "Geçiş (karşı düğme)",
-    "control_mode.single_button": "Tek düğme (döngüsel) (Beta)",
+    "control_mode.single_button": "Tek düğme (döngüsel)",
     "control_mode.pulse_time": "Darbe süresi",
     "entities.cover_entity": "Panjur varlığı",
     "position_reporting.label": "Konum bildirimi",
@@ -2604,7 +2602,7 @@ export const TRANSLATIONS = {
     "skip_stop_when_idle.label": "Zaten duruyorken Durdur komutunu engelle",
     "skip_stop_when_idle.helper":
       "Donanımsal “my”/favori ön ayarı olan panjurlar (ör. Somfy RTS) içindir: panjur zaten duruyorken durdurma düğmesine basmak onu bu ön ayara götürür. Etkinken Home Assistant, panjur zaten duruyorken durdurma komutunu iletmez; böylece panjur yerinde kalır. Mevcut davranışı korumak için devre dışı bırakın.",
-    "recalibrate_before_position.label": "Bir konuma gitmeden önce tamamen aç (Beta)",
+    "recalibrate_before_position.label": "Bir konuma gitmeden önce tamamen aç",
     "recalibrate_before_position.helper":
       "Konum bildirimi olmayan ve uzaktan kumandayla da hareket ettirilebilen panjurlar içindir. Her konum komutundan önce panjuru tamamen açar; böylece hareket, zamanla sapmış bir tahminden değil bilinen bir konumdan başlar. Her hareketin yolunu yaklaşık iki katına çıkarır ve hareketle birlikte veya hareketten sonra eğilen panjurlarda, lamelleri ayarladığınızda panjuru da hareket ettirir.",
     "resync.label": "Yeniden eşitle",
