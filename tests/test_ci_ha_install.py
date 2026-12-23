@@ -2,8 +2,6 @@
 
 import subprocess
 import sys
-import sysconfig
-from pathlib import Path
 
 import pytest
 
@@ -165,9 +163,9 @@ def test_check_channel_reports_the_wrong_version(channel, installed, target):
     assert channel in message
 
 
-HA_CONSTRAINTS = str(
-    Path(sysconfig.get_path("purelib")) / "homeassistant" / "package_constraints.txt"
-)
+def constraints(version):
+    """Return where core publishes the dependency versions it ships."""
+    return f"https://raw.githubusercontent.com/home-assistant/core/{version}/homeassistant/package_constraints.txt"
 
 
 class FakeSystem:
@@ -205,7 +203,7 @@ def test_main_stable_installs_the_old_harness_for_older_ha(monkeypatch, capsys):
     )
     assert ci_ha_install.main(["stable"]) == 0
     assert system.pip_arguments == [
-        ["homeassistant==2026.10.4"],
+        ["homeassistant==2026.10.4", "-c", constraints("2026.10.4")],
         ["pytest-homeassistant-custom-component"],
     ]
     assert "::warning::" not in capsys.readouterr().out
@@ -220,8 +218,8 @@ def test_main_stable_installs_the_matching_new_harness(monkeypatch):
     )
     assert ci_ha_install.main(["stable"]) == 0
     assert system.pip_arguments == [
-        ["homeassistant==2026.11.0"],
-        ["pytest-homeassistant==2026.11.0", "-c", HA_CONSTRAINTS],
+        ["homeassistant==2026.11.0", "-c", constraints("2026.11.0")],
+        ["pytest-homeassistant==2026.11.0"],
     ]
 
 
@@ -234,8 +232,8 @@ def test_main_beta_pins_exactly_without_allowing_other_prereleases(monkeypatch):
     )
     assert ci_ha_install.main(["beta"]) == 0
     assert system.pip_arguments == [
-        ["homeassistant==2026.11.0b4"],
-        ["pytest-homeassistant==2026.11.0b4", "-c", HA_CONSTRAINTS],
+        ["homeassistant==2026.11.0b4", "-c", constraints("2026.11.0b4")],
+        ["pytest-homeassistant==2026.11.0b4"],
     ]
     assert not any("--pre" in arguments for arguments in system.pip_arguments)
 
