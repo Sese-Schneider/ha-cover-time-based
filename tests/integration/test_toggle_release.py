@@ -111,7 +111,7 @@ async def test_off_by_default_the_relay_is_left_to_release_itself(
     assert hass.states.get(CLOSE).state == "on"
 
 
-@pytest.mark.parametrize("mode", ["toggle", "toggle_opposite"])
+@pytest.mark.parametrize("mode", ["toggle", "toggle_opposite", "toggle_any"])
 async def test_the_relay_is_released_after_the_pulse_time(
     hass, make_cover, mock_clock, pulse_sleep, mode
 ):

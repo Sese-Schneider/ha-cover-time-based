@@ -48,10 +48,13 @@ const pulseTimeField = (c) =>
     (el) => el.getAttribute("label") === "Pulse time",
   );
 
-test.each(["toggle", "toggle_opposite"])("renders for %s mode, off by default", async (mode) => {
-  await mount(cfg(mode));
-  expect(toggleByLabel(card, LABEL).checked).toBe(false);
-});
+test.each(["toggle", "toggle_opposite", "toggle_any"])(
+  "renders for %s mode, off by default",
+  async (mode) => {
+    await mount(cfg(mode));
+    expect(toggleByLabel(card, LABEL).checked).toBe(false);
+  },
+);
 
 test.each(["switch", "pulse", "single_button"])("does NOT render for %s mode", async (mode) => {
   await mount(cfg(mode));

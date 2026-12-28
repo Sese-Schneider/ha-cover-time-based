@@ -2,6 +2,7 @@
 
 ### Features
 
+- **New control mode: Toggle (either button)**. For motors that stop on any press while moving, whichever direction it is for, such as Bubendorff MG motors. The two existing Toggle modes each follow only one of the two buttons, so a press on the other wall button left the tracked position wrong.
 - **New translation: Turkish** ([#337](https://github.com/Sese-Schneider/ha-cover-time-based/issues/337)).
 - **The "Single button (cycling)" control mode and the "Fully open before moving to a position" option are no longer labelled Beta** ([#346](https://github.com/Sese-Schneider/ha-cover-time-based/pull/346)). This only changes the label.
 

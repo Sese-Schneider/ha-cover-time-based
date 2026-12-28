@@ -48,7 +48,7 @@ for (const mode of ["switch", "pulse", "toggle", "toggle_opposite", "wrapped", "
   });
 }
 
-for (const mode of ["pulse", "toggle", "toggle_opposite"]) {
+for (const mode of ["pulse", "toggle", "toggle_opposite", "toggle_any"]) {
   test(`the toggle is hidden when a tilt mode is set (${mode} mode)`, async () => {
     card = await mount(cfg(mode, { tilt_mode: "sequential_close" }));
     expect(row(card)).toBeUndefined();

@@ -56,7 +56,7 @@ export function showsPulseTime(controlMode, config) {
   return TIMED_PRESS_MODES.has(controlMode) || releasesRelayAfterPulse(config);
 }
 
-const TOGGLE_MODES = new Set(["toggle", "toggle_opposite"]);
+const TOGGLE_MODES = new Set(["toggle", "toggle_opposite", "toggle_any"]);
 
 /** Whether the "Turn the relay off after the pulse" option applies at all. */
 export function offersRelayRelease(config) {

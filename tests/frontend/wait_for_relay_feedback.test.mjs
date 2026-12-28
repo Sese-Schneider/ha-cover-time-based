@@ -39,7 +39,7 @@ function row(card) {
 
 // Every relay-driven mode renders it; switch is the default, so an unset
 // control_mode must render it too.
-for (const mode of ["switch", undefined, "toggle", "toggle_opposite", "pulse"]) {
+for (const mode of ["switch", undefined, "toggle", "toggle_opposite", "toggle_any", "pulse"]) {
   test(`wait_for_relay_feedback toggle renders for ${mode ?? "unset"} mode`, async () => {
     card = await mountCard(makeHass(), {
       selectedEntity: "cover.x",

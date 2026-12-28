@@ -36,10 +36,14 @@ from tests.test_relay_feedback import (
 )
 
 TIMEOUT = 0.03
-RELAY_MODES = ("switch", "toggle", "toggle_opposite", "pulse")
-TOGGLE_MODES = ("toggle", "toggle_opposite")
+RELAY_MODES = ("switch", "toggle", "toggle_opposite", "toggle_any", "pulse")
+TOGGLE_MODES = ("toggle", "toggle_opposite", "toggle_any")
 # The relay a stop taps while the tilt motor closes.
-TILT_STOP_TAP = {"toggle": "switch.tilt_close", "toggle_opposite": "switch.tilt_open"}
+TILT_STOP_TAP = {
+    "toggle": "switch.tilt_close",
+    "toggle_opposite": "switch.tilt_open",
+    "toggle_any": "switch.tilt_close",
+}
 TRAVEL_TIMES = ("travel_time_open", "travel_time_close")
 MODE_OPTIONS = {"pulse": {"stop_switch": "switch.stop", "pulse_time": 0.01}}
 
@@ -509,6 +513,7 @@ class TestConfirmedTiltMotorIsStopped:
             "switch": ("turn_off", "switch.tilt_close"),
             "toggle": ("turn_on", "switch.tilt_close"),
             "toggle_opposite": ("turn_on", "switch.tilt_open"),
+            "toggle_any": ("turn_on", "switch.tilt_close"),
             "pulse": ("turn_on", "switch.tilt_stop"),
         }[mode]
         assert stop in relay_calls(cover)

@@ -98,9 +98,11 @@ async def make_cover(hass, setup_input_booleans):
         {"control_mode": "switch"},
         {"control_mode": "toggle"},
         {"control_mode": "toggle_opposite"},
+        {"control_mode": "toggle_any"},
         {"control_mode": "pulse"},
         {"control_mode": "toggle", "release_relay_after_pulse": True},
         {"control_mode": "toggle_opposite", "release_relay_after_pulse": True},
+        {"control_mode": "toggle_any", "release_relay_after_pulse": True},
     ],
     ids=lambda o: "-".join(str(v) for v in o.values()),
 )
