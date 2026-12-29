@@ -44,11 +44,13 @@ from .const import (
     CONF_TILT_STARTUP_DELAY,
     CONF_TILT_TIME_CLOSE,
     CONF_TILT_TIME_OPEN,
+    CONF_TOGGLE_REVERSES_LAST_DIRECTION,
     CONF_TRAVEL_STARTUP_DELAY,
     CONF_TRAVEL_TIME_CLOSE,
     CONF_TRAVEL_TIME_OPEN,
     CONF_WAIT_FOR_RELAY_FEEDBACK,
     DEFAULT_REVERSE_ON_OPPOSITE_COMMAND,
+    DEFAULT_TOGGLE_REVERSES_LAST_DIRECTION,
     DIRECTION_CHANGE_DELAY,
     RESYNC_POSITIONS,
 )
@@ -162,6 +164,7 @@ class CoverTimeBased(
         recalibrate_before_position=False,
         skip_stop_when_idle=False,
         reverse_on_opposite_command=DEFAULT_REVERSE_ON_OPPOSITE_COMMAND,
+        toggle_reverses_last_direction=DEFAULT_TOGGLE_REVERSES_LAST_DIRECTION,
     ):
         """Initialize the cover."""
         self._unique_id = device_id
@@ -171,6 +174,7 @@ class CoverTimeBased(
         self._recalibrate_before_position = recalibrate_before_position
         self._skip_stop_when_idle = skip_stop_when_idle
         self._reverse_on_opposite_command = reverse_on_opposite_command
+        self._toggle_reverses_last_direction = toggle_reverses_last_direction
 
         self._tilt_strategy = tilt_strategy
         # Keep the raw configured mode so calibration can still pick the right
@@ -752,6 +756,9 @@ class CoverTimeBased(
         attr[CONF_WAIT_FOR_RELAY_FEEDBACK] = self._wait_for_relay_feedback
         attr[CONF_RECALIBRATE_BEFORE_POSITION] = self._recalibrate_before_position
         attr[CONF_REVERSE_ON_OPPOSITE_COMMAND] = self._reverse_on_opposite_command
+        attr[CONF_TOGGLE_REVERSES_LAST_DIRECTION] = (
+            self._toggle_reverses_last_direction
+        )
         if self._last_direction is not None:
             attr["last_direction"] = self._last_direction
         if self._calibration is not None:
@@ -770,7 +777,11 @@ class CoverTimeBased(
     # -----------------------------------------------------------------------
 
     async def async_toggle(self, **kwargs):
-        """Toggle the cover: stop if moving, otherwise reverse last direction."""
+        """Toggle the cover: stop if moving, otherwise reverse last direction when enabled."""
+        if not self._toggle_reverses_last_direction:
+            await super().async_toggle(**kwargs)
+            return
+
         self._require_configured()
         self._log(
             "async_toggle :: opening=%s closing=%s pos=%s last_dir=%s",

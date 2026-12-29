@@ -99,6 +99,9 @@ export const EN = {
   "reverse_on_opposite_command.label": "Reverse on an opposite open/close",
   "reverse_on_opposite_command.helper":
     "When the cover is moving and an open or close command for the other direction arrives, reverse it (stop, short settle, drive back) instead of only stopping. A command in the direction already travelled keeps the move going. Useful for voice-assistant bridges that send “set to 0%/100%” as a plain open or close. Turn off to only stop, without reversing. Covers with tilt always just stop.",
+  "toggle_reverses_last_direction.label": "Toggle reverses last direction",
+  "toggle_reverses_last_direction.helper":
+    "When on, cover.toggle stops the cover if it is moving, moves away from the limit at 0% or 100%, and otherwise moves in the opposite direction of its last travel (remembered across restarts). Leave off to use Home Assistant's default toggle behaviour.",
   "wait_for_relay_feedback.label": "Wait for relay confirmation before tracking",
   "wait_for_relay_feedback.helper":
     "Starts the position timer when the relay reports it switched on, instead of the moment the command is sent. On a slow or cold Zigbee/Z-Wave mesh the command can take seconds to reach the relay; without this, that delay is counted as travel and the tracked position runs ahead of the cover. Leave off unless the position drifts on covers whose relay responds slowly.",
@@ -292,6 +295,9 @@ export const TRANSLATIONS = {
     "reverse_on_opposite_command.label": "Inverter com abrir/fechar no sentido oposto",
     "reverse_on_opposite_command.helper":
       "Quando o estore está em movimento e chega um comando de abrir ou fechar no sentido oposto, inverte-o (para, pausa curta, volta) em vez de apenas parar. Um comando no sentido já em curso mantém o movimento. Útil para pontes de assistentes de voz que enviam “definir para 0%/100%” como um simples abrir ou fechar. Desative para apenas parar, sem inverter. Estores com inclinação apenas param.",
+    "toggle_reverses_last_direction.label": "Alternar inverte o último sentido",
+    "toggle_reverses_last_direction.helper":
+      "Quando ativado, cover.toggle para o estore se estiver em movimento, afasta-se do limite a 0% ou 100% e, caso contrário, move-se no sentido oposto ao último movimento (memorizado após reinícios). Desative para manter o comportamento padrão do Home Assistant.",
     "wait_for_relay_feedback.label": "Aguardar confirmação do relé antes de rastrear",
     "wait_for_relay_feedback.helper":
       "Inicia o temporizador de posição quando o relé reporta que ligou, em vez do momento em que o comando é enviado. Numa malha Zigbee/Z-Wave lenta ou fria, o comando pode demorar segundos a chegar ao relé; sem esta opção, esse atraso é contado como deslocamento e a posição rastreada fica à frente do estore. Deixe inativo, a menos que a posição desvie em estores cujo relé responde lentamente.",
@@ -485,6 +491,9 @@ export const TRANSLATIONS = {
     "reverse_on_opposite_command.label": "Odwracaj przy przeciwnym otwórz/zamknij",
     "reverse_on_opposite_command.helper":
       "Gdy roleta jest w ruchu i nadejdzie polecenie otwórz lub zamknij w przeciwnym kierunku, ruch zostaje odwrócony (stop, krótka przerwa, jazda z powrotem) zamiast samego zatrzymania. Polecenie w kierunku już wykonywanego ruchu kontynuuje jazdę. Przydatne dla mostków asystentów głosowych, które wysyłają „ustaw na 0%/100%” jako zwykłe otwórz lub zamknij. Wyłącz, aby roleta tylko się zatrzymywała, bez odwracania. Rolety z regulacją nachylenia lamel zawsze tylko się zatrzymują.",
+    "toggle_reverses_last_direction.label": "Przełączanie odwraca ostatni kierunek",
+    "toggle_reverses_last_direction.helper":
+      "Po włączeniu cover.toggle zatrzymuje roletę w ruchu, odsuwa ją od krańca przy 0% lub 100%, a w przeciwnym razie porusza nią w kierunku przeciwnym do ostatniego ruchu (zapamiętywanym po restarcie). Pozostaw wyłączone dla domyślnego zachowania Home Assistant.",
     "wait_for_relay_feedback.label": "Czekaj na potwierdzenie przekaźnika przed śledzeniem",
     "wait_for_relay_feedback.helper":
       "Uruchamia licznik czasu pozycji, gdy przekaźnik zgłosi, że się włączył, zamiast w chwili wysłania polecenia. W wolnej lub wychłodzonej sieci Zigbee/Z-Wave polecenie może docierać do przekaźnika przez kilka sekund; bez tej opcji to opóźnienie jest liczone jako ruch, a śledzona pozycja wyprzedza roletę. Pozostaw wyłączone, chyba że pozycja dryfuje w roletach, których przekaźnik reaguje wolno.",
@@ -677,6 +686,9 @@ export const TRANSLATIONS = {
     "reverse_on_opposite_command.label": "Bei Öffnen/Schließen in Gegenrichtung umkehren",
     "reverse_on_opposite_command.helper":
       "Fährt der Rollladen und kommt ein Öffnen- oder Schließen-Befehl für die andere Richtung, kehrt er um (Stopp, kurze Pause, zurückfahren), statt nur anzuhalten. Ein Befehl in die bereits gefahrene Richtung lässt die Fahrt weiterlaufen. Nützlich für Brücken von Sprachassistenten, die „auf 0%/100%“ als einfaches Öffnen oder Schließen senden. Deaktivieren, um nur anzuhalten, ohne umzukehren. Bei Rollläden mit Lamellen wird immer nur angehalten.",
+    "toggle_reverses_last_direction.label": "Umschalten kehrt letzte Richtung um",
+    "toggle_reverses_last_direction.helper":
+      "Wenn aktiviert, stoppt cover.toggle die Abdeckung während der Fahrt, fährt an den Endlagen 0 % oder 100 % davon weg und bewegt sich ansonsten entgegen der letzten Fahrtrichtung (bleibt nach Neustarts gespeichert). Auslassen für das Standardverhalten von Home Assistant.",
     "wait_for_relay_feedback.label": "Vor dem Verfolgen auf die Relais-Bestätigung warten",
     "wait_for_relay_feedback.helper":
       "Startet den Positionszeitgeber, wenn das Relais sein Einschalten meldet, statt im Moment des Befehlsversands. In einem langsamen oder kalten Zigbee-/Z-Wave-Mesh kann der Befehl mehrere Sekunden bis zum Relais brauchen; ohne diese Option wird diese Verzögerung als Fahrt gezählt und die verfolgte Position läuft dem Rollladen voraus. Lass die Option aus, sofern die Position bei Rollläden mit langsam reagierendem Relais nicht abdriftet.",
@@ -873,6 +885,9 @@ export const TRANSLATIONS = {
     "reverse_on_opposite_command.label": "Inverti con apri/chiudi nella direzione opposta",
     "reverse_on_opposite_command.helper":
       "Quando la tapparella è in movimento e arriva un comando di apertura o chiusura nella direzione opposta, la tapparella inverte la marcia (stop, breve pausa, ritorno) invece di fermarsi soltanto. Un comando nella direzione già in corso lascia proseguire il movimento. Utile per i bridge degli assistenti vocali che inviano “imposta a 0%/100%” come un semplice apri o chiudi. Se disattivi l'opzione, il comando la ferma soltanto, senza invertirla. Le tapparelle con inclinazione si fermano sempre, senza invertire.",
+    "toggle_reverses_last_direction.label": "Commuta nella direzione opposta all'ultima",
+    "toggle_reverses_last_direction.helper":
+      "Quando attivo, cover.toggle ferma la tapparella se è in movimento, si allontana dal finecorsa a 0% o 100% e altrimenti si muove nella direzione opposta all'ultimo movimento (memorizzato anche dopo il riavvio). Disattiva per il comportamento predefinito di Home Assistant.",
     "wait_for_relay_feedback.label": "Attendi la conferma del relè prima di tracciare",
     "wait_for_relay_feedback.helper":
       "Avvia il timer di posizione quando il relè segnala di essersi acceso, anziché nel momento in cui viene inviato il comando. Su una rete mesh Zigbee/Z-Wave lenta o fredda il comando può impiegare alcuni secondi a raggiungere il relè; senza questa opzione, quel ritardo viene conteggiato come corsa e la posizione tracciata precede la tapparella. Lascialo disattivato, a meno che la posizione non vada alla deriva su tapparelle il cui relè risponde lentamente.",
@@ -1064,6 +1079,9 @@ export const TRANSLATIONS = {
     "reverse_on_opposite_command.label": "Omkeren bij openen/sluiten in tegengestelde richting",
     "reverse_on_opposite_command.helper":
       "Als het rolluik beweegt en er een open- of sluitopdracht voor de andere richting binnenkomt, wordt de beweging omgekeerd (stop, korte pauze, terug) in plaats van alleen gestopt. Een opdracht in de richting waarin het rolluik al beweegt, laat de beweging doorgaan. Handig voor bruggen van spraakassistenten die „zet op 0%/100%” als gewoon openen of sluiten versturen. Staat deze optie uit, dan stopt zo'n opdracht het rolluik alleen, zonder om te keren. Rolluiken met kanteling worden altijd alleen gestopt.",
+    "toggle_reverses_last_direction.label": "Schakelen keert laatste richting om",
+    "toggle_reverses_last_direction.helper":
+      "Wanneer ingeschakeld stopt cover.toggle de zonwering tijdens beweging, beweegt weg van de eindpositie bij 0% of 100% en beweegt anders in de tegenovergestelde richting van de laatste beweging (onthouden na herstart). Uit laten voor het standaardgedrag van Home Assistant.",
     "wait_for_relay_feedback.label": "Wacht op bevestiging van het relais voordat er gevolgd wordt",
     "wait_for_relay_feedback.helper":
       "Start de positietimer wanneer het relais meldt dat het is ingeschakeld, in plaats van op het moment dat het commando wordt verstuurd. Op een traag of koud Zigbee/Z-Wave-mesh kan het commando er seconden over doen om het relais te bereiken; zonder deze optie wordt die vertraging als beweging meegeteld en loopt de gevolgde positie voor op het rolluik. Laat dit uitstaan, tenzij de positie afwijkt bij rolluiken waarvan het relais traag reageert.",
@@ -1256,6 +1274,9 @@ export const TRANSLATIONS = {
     "reverse_on_opposite_command.label": "Inverser sur ouvrir/fermer dans le sens opposé",
     "reverse_on_opposite_command.helper":
       "Lorsque le volet est en mouvement et qu’une commande d’ouverture ou de fermeture arrive pour l’autre sens, il est inversé (arrêt, courte pause, retour) au lieu d’être seulement arrêté. Une commande dans le sens du mouvement en cours le poursuit. Utile pour les passerelles d’assistants vocaux qui envoient « régler à 0%/100% » comme une simple commande d’ouverture ou de fermeture. Désactivée, l’option fait que la commande arrête simplement le volet, sans l’inverser. Les volets à inclinaison se contentent toujours de s’arrêter.",
+    "toggle_reverses_last_direction.label": "Basculer inverse la dernière direction",
+    "toggle_reverses_last_direction.helper":
+      "Lorsqu'activé, cover.toggle arrête le volet s'il est en mouvement, s'éloigne de la fin de course à 0 % ou 100 % et se déplace sinon dans le sens opposé au dernier déplacement (mémorisé après redémarrage). Laissez désactivé pour le comportement par défaut de Home Assistant.",
     "wait_for_relay_feedback.label": "Attendre la confirmation du relais avant le suivi",
     "wait_for_relay_feedback.helper":
       "Démarre le minuteur de position lorsque le relais signale qu'il s'est activé, plutôt qu'au moment où la commande est envoyée. Sur un réseau maillé Zigbee/Z-Wave lent ou froid, la commande peut mettre plusieurs secondes à atteindre le relais ; sans cette option, ce délai est compté comme de la course et la position suivie devance le volet. Laissez cette option désactivée, sauf si la position dérive sur des volets dont le relais répond lentement.",
@@ -1448,6 +1469,9 @@ export const TRANSLATIONS = {
     "reverse_on_opposite_command.label": "Invertir con abrir/cerrar en sentido opuesto",
     "reverse_on_opposite_command.helper":
       "Cuando la persiana está en movimiento y llega una orden de abrir o cerrar en el sentido contrario, se invierte (parada, breve pausa, vuelta) en lugar de solo detenerse. Una orden en el sentido que ya lleva continúa el movimiento. Útil para puentes de asistentes de voz que envían «poner al 0%/100%» como un simple abrir o cerrar. Desactívalo para que solo se detenga, sin invertir. Las persianas con inclinación mantienen la parada.",
+    "toggle_reverses_last_direction.label": "Alternar invierte la última dirección",
+    "toggle_reverses_last_direction.helper":
+      "Cuando está activado, cover.toggle detiene la persiana si está en movimiento, se aleja del límite en 0 % o 100 % y, en caso contrario, se mueve en sentido contrario al último desplazamiento (se recuerda tras reiniciar). Déjalo desactivado para el comportamiento predeterminado de Home Assistant.",
     "wait_for_relay_feedback.label": "Esperar la confirmación del relé antes de rastrear",
     "wait_for_relay_feedback.helper":
       "Inicia el temporizador de posición cuando el relé informa de que se ha encendido, en lugar del momento en que se envía el comando. En una red mallada Zigbee/Z-Wave lenta o fría, el comando puede tardar segundos en llegar al relé; sin esta opción, ese retardo se cuenta como recorrido y la posición rastreada se adelanta a la persiana. Déjalo desactivado, a menos que la posición se desvíe en persianas cuyo relé responde con lentitud.",
@@ -1643,6 +1667,9 @@ export const TRANSLATIONS = {
     "reverse_on_opposite_command.label": "Invertir amb obrir/tancar en sentit oposat",
     "reverse_on_opposite_command.helper":
       "Quan la persiana està en moviment i arriba una ordre d’obrir o tancar en el sentit contrari, s’inverteix (aturada, pausa breu, tornada) en lloc de només aturar-se. Una ordre en el sentit que ja porta continua el moviment. Útil per als ponts d’assistents de veu que envien «posar al 0%/100%» com un simple obrir o tancar. Desactiva-ho perquè només s’aturi, sense invertir-se. Les persianes amb inclinació sempre s’aturen, sense invertir-se.",
+    "toggle_reverses_last_direction.label": "Commutar inverteix l'última direcció",
+    "toggle_reverses_last_direction.helper":
+      "Quan està activat, cover.toggle atura la persiana si està en moviment, s'allunya del límit al 0 % o 100 % i, altrament, es mou en sentit contrari a l'últim moviment (recordat després de reiniciar). Deixa-ho desactivat per al comportament predeterminat de Home Assistant.",
     "wait_for_relay_feedback.label": "Espera la confirmació del relé abans de fer el seguiment",
     "wait_for_relay_feedback.helper":
       "Inicia el temporitzador de posició quan el relé informa que s'ha activat, en lloc del moment en què s'envia l'ordre. En una xarxa mallada Zigbee/Z-Wave lenta o freda, l'ordre pot trigar segons a arribar al relé; sense aquesta opció, aquest retard es compta com a recorregut i la posició seguida s'avança a la persiana. Deixa-ho desactivat, tret que la posició es desviï en persianes el relé de les quals respon amb lentitud.",
@@ -1836,6 +1863,9 @@ export const TRANSLATIONS = {
     "reverse_on_opposite_command.label": "Obrátit při příkazu otevřít/zavřít v opačném směru",
     "reverse_on_opposite_command.helper":
       "Když se roleta pohybuje a přijde příkaz otevřít nebo zavřít pro opačný směr, pohyb se obrátí (stop, krátká pauza, jízda zpět) místo pouhého zastavení. Příkaz ve směru, kterým už jede, pohyb nechá pokračovat. Užitečné pro mosty hlasových asistentů, které posílají „nastav na 0 %/100 %“ jako obyčejný příkaz otevřít nebo zavřít. Vypněte, aby se roleta jen zastavila, bez obrácení. Rolety s natáčením lamel se vždy jen zastaví.",
+    "toggle_reverses_last_direction.label": "Přepnutí obrátí poslední směr",
+    "toggle_reverses_last_direction.helper":
+      "Po zapnutí cover.toggle zastaví roletu při pohybu, odjede od koncové polohy na 0 % nebo 100 % a jinak se pohne v opačném směru než při posledním pohybu (zapamatováno i po restartu). Ponechte vypnuté pro výchozí chování Home Assistant.",
     "wait_for_relay_feedback.label": "Před sledováním počkat na potvrzení relé",
     "wait_for_relay_feedback.helper":
       "Spustí časovač pozice ve chvíli, kdy relé nahlásí, že se zaplo, místo v okamžiku odeslání příkazu. V pomalé nebo studené síti Zigbee/Z-Wave může příkazu trvat několik sekund, než dorazí k relé; bez této volby se toto zpoždění počítá jako pohyb a sledovaná pozice předbíhá roletu. Ponechte vypnuté, pokud se pozice neodchyluje u rolet, jejichž relé reaguje pomalu.",
@@ -2027,6 +2057,9 @@ export const TRANSLATIONS = {
     "reverse_on_opposite_command.label": "Obrni smer pri komandi otvori/zatvori u suprotnom smeru",
     "reverse_on_opposite_command.helper":
       "Kada se roletna kreće i stigne komanda otvori ili zatvori za suprotan smer, kretanje se obrće (stop, kratka pauza, povratak) umesto samo zaustavljanja. Komanda u smeru kojim se već kreće nastavlja kretanje. Korisno za mostove glasovnih asistenata koji šalju „postavi na 0%/100%” kao običnu komandu otvori ili zatvori. Isključite da bi se roletna samo zaustavila, bez obrtanja smera. Roletne sa nagibom se uvek samo zaustavljaju.",
+    "toggle_reverses_last_direction.label": "Prebacivanje okreće poslednji smer",
+    "toggle_reverses_last_direction.helper":
+      "Kada je uključeno, cover.toggle zaustavlja roletnu u pokretu, pomera je od krajnje tačke na 0% ili 100%, a inače je pokreće u suprotnom smeru od poslednjeg kretanja (pamti se i nakon restarta). Ostavite isključeno za podrazumevano ponašanje Home Assistant-a.",
     "wait_for_relay_feedback.label": "Sačekaj potvrdu releja pre praćenja",
     "wait_for_relay_feedback.helper":
       "Pokreće tajmer pozicije kada relej prijavi da se uključio, umesto u trenutku slanja komande. Na sporoj ili hladnoj Zigbee/Z-Wave mreži komandi može trebati nekoliko sekundi da stigne do releja; bez ovoga se to kašnjenje računa kao kretanje i praćena pozicija izmiče ispred roletne. Ostavite isključeno osim ako pozicija ne odstupa kod roletni čiji relej sporo reaguje.",
@@ -2214,6 +2247,9 @@ export const TRANSLATIONS = {
     "reverse_on_opposite_command.label": "היפוך בפתיחה/סגירה בכיוון ההפוך",
     "reverse_on_opposite_command.helper":
       "כשהתריס בתנועה ומגיעה פקודת פתיחה או סגירה לכיוון ההפוך, התנועה מתהפכת (עצירה, השהיה קצרה, חזרה) במקום עצירה בלבד. פקודה בכיוון שכבר נוסעים בו ממשיכה את התנועה. שימושי לגשרים של עוזרים קוליים ששולחים „הגדר ל-0%/100%” כפקודת פתיחה או סגירה רגילה. יש לכבות כדי לעצור בלבד, בלי היפוך. תריסים עם הטיה תמיד רק נעצרים.",
+    "toggle_reverses_last_direction.label": "מיתוג הופך את כיוון התנועה האחרון",
+    "toggle_reverses_last_direction.helper":
+      "כאשר מופעל, cover.toggle עוצר את התריס בזמן תנועה, מרחיק אותו מהקצה ב-0% או 100%, ואחרת מניע אותו בכיוון ההפוך לתנועה האחרונה (נשמר גם לאחר הפעלה מחדש). השאר כבוי להתנהגות ברירת המחדל של Home Assistant.",
     "wait_for_relay_feedback.label": "המתנה לאישור הממסר לפני המעקב",
     "wait_for_relay_feedback.helper":
       "מפעיל את טיימר המיקום כשהממסר מדווח שהוא הופעל, במקום ברגע שליחת הפקודה. ברשת Zigbee/Z-Wave איטית או רדומה הפקודה עשויה להגיע לממסר רק אחרי כמה שניות; בלי אפשרות זו, העיכוב הזה נספר כתנועה והמיקום שבמעקב מקדים את התריס. יש להשאיר כבוי, אלא אם המיקום סוטה בתריסים שהממסר שלהם מגיב לאט.",
@@ -2405,6 +2441,9 @@ export const TRANSLATIONS = {
     "reverse_on_opposite_command.label": "Ob nasprotnem odpiranju/zapiranju obrni smer",
     "reverse_on_opposite_command.helper":
       "Ko se senčilo premika in prispe ukaz za odpiranje ali zapiranje v nasprotni smeri, se smer obrne (ustavitev, kratek premor, pomik nazaj), namesto da se senčilo le ustavi. Ob ukazu v smeri, v kateri se senčilo že premika, se pomik nadaljuje. Uporabno za mostove glasovnih pomočnikov, ki »nastavi na 0 %/100 %« pošiljajo kot navadno odpiranje ali zapiranje. Izklopite, če želite, da se senčilo le ustavi, brez obračanja. Senčila z nagibom se vedno le ustavijo.",
+    "toggle_reverses_last_direction.label": "Preklop obrne zadnjo smer",
+    "toggle_reverses_last_direction.helper":
+      "Ko je vklopljeno, cover.toggle ustavi roleto med premikanjem, jo premakne stran od skrajne lege pri 0 % ali 100 %, sicer pa jo premakne v nasprotno smer zadnjega premika (si zapomni tudi po ponovnem zagonu). Pustite izklopljeno za privzeto vedenje Home Assistanta.",
     "wait_for_relay_feedback.label": "Pred sledenjem počakaj na potrditev releja",
     "wait_for_relay_feedback.helper":
       "Časovnik položaja se zažene, ko rele sporoči, da se je vklopil, namesto v trenutku, ko je ukaz poslan. V počasnem ali hladnem omrežju Zigbee/Z-Wave lahko ukaz potrebuje več sekund, da doseže rele; brez te možnosti se ta zakasnitev šteje kot pomik in sledeni položaj prehiteva senčilo. Pustite izklopljeno, razen če položaj odstopa pri senčilih, katerih rele se odziva počasi.",
@@ -2596,6 +2635,9 @@ export const TRANSLATIONS = {
     "reverse_on_opposite_command.label": "Ters yönde açma/kapatma komutunda yön değiştir",
     "reverse_on_opposite_command.helper":
       "Panjur hareket ederken diğer yön için bir açma veya kapatma komutu gelirse yalnızca durdurmak yerine yönünü değiştirir (durdur, kısa süre bekle, geri sür). Hareket yönüyle aynı yöndeki bir komut hareketi sürdürür. “%0/%100 olarak ayarla” komutunu düz bir açma veya kapatma olarak gönderen sesli asistan köprüleri için kullanışlıdır. Yön değiştirmeden yalnızca durdurmak için devre dışı bırakın. Eğim özelliği olan panjurlar her zaman yalnızca durur.",
+    "toggle_reverses_last_direction.label": "Geçiş son yönü tersine çevirir",
+    "toggle_reverses_last_direction.helper":
+      "Açıkken cover.toggle hareket halindeki perdeyi durdurur, %0 veya %100 uç noktasında sınırdan uzaklaşır ve diğer durumlarda son hareketin ters yönünde hareket eder (yeniden başlatmalarda hatırlanır). Home Assistant'ın varsayılan davranışı için kapalı bırakın.",
     "wait_for_relay_feedback.label": "Takibe başlamadan önce röle onayını bekle",
     "wait_for_relay_feedback.helper":
       "Konum zamanlayıcısını komut gönderildiği anda değil, röle devreye girdiğini bildirdiğinde başlatır. Yavaş veya bir süredir boşta olan bir Zigbee/Z-Wave ağında komutun röleye ulaşması saniyeler sürebilir; bu seçenek olmadan bu gecikme hareket olarak sayılır ve takip edilen konum panjurun önüne geçer. Yalnızca rölesi yavaş yanıt veren panjurlarda konum sapıyorsa etkinleştirin.",

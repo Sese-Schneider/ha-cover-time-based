@@ -125,6 +125,14 @@ DEFAULT_FORCE_ENDPOINT_REDRIVE = False
 CONF_REVERSE_ON_OPPOSITE_COMMAND = "reverse_on_opposite_command"
 DEFAULT_REVERSE_ON_OPPOSITE_COMMAND = True
 
+# All modes, off by default. When True, cover.toggle stops the cover if it is
+# moving, moves away from the limit if settled at 0% or 100%, and otherwise
+# moves in the opposite direction of its last recorded travel (surviving
+# restarts via PositionStore). When False, cover.toggle uses Home Assistant's
+# default behaviour (close whenever not closed).
+CONF_TOGGLE_REVERSES_LAST_DIRECTION = "toggle_reverses_last_direction"
+DEFAULT_TOGGLE_REVERSES_LAST_DIRECTION = False
+
 # When True, movement commands wait for the underlying relay to confirm its state
 # change before proceeding. Behaviour is implemented elsewhere; this constant is
 # the plumbed per-cover config option.

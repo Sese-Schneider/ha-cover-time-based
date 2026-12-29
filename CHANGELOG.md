@@ -2,7 +2,7 @@
 
 ### Features
 
-- **Remember last movement direction for `cover.toggle`**: covers now track and persist `last_direction` (`opening` / `closing`) across restarts, and `cover.toggle` stops when moving or moves in the opposite direction of the previous travel when stopped mid-way.
+- **New option: "Toggle reverses last direction"** (off by default). Covers now track and persist `last_direction` (`opening` / `closing`) across restarts; when enabled in the cover's settings (or `toggle_reverses_last_direction: true` in YAML), `cover.toggle` stops when moving, moves away from 0%/100% limits, and otherwise moves in the opposite direction of the previous travel.
 - **New translation: Turkish** ([#337](https://github.com/Sese-Schneider/ha-cover-time-based/issues/337)).
 - **The "Single button (cycling)" control mode and the "Fully open before moving to a position" option are no longer labelled Beta** ([#346](https://github.com/Sese-Schneider/ha-cover-time-based/pull/346)). This only changes the label.
 

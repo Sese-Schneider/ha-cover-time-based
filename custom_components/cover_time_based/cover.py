@@ -46,6 +46,7 @@ from .const import (
     CONF_TILT_STARTUP_DELAY,
     CONF_TILT_TIME_CLOSE,
     CONF_TILT_TIME_OPEN,
+    CONF_TOGGLE_REVERSES_LAST_DIRECTION,
     CONF_TRAVEL_STARTUP_DELAY,
     CONF_TRAVEL_TIME_CLOSE,
     CONF_TRAVEL_TIME_OPEN,
@@ -68,6 +69,7 @@ from .const import (
     DEFAULT_REVERSE_ON_OPPOSITE_COMMAND,
     DEFAULT_SEND_ENDPOINT_STOP,
     DEFAULT_SKIP_STOP_WHEN_IDLE,
+    DEFAULT_TOGGLE_REVERSES_LAST_DIRECTION,
     DEFAULT_WAIT_FOR_RELAY_FEEDBACK,
     RESYNC_POSITIONS,
 )
@@ -189,6 +191,7 @@ SWITCH_COVER_SCHEMA = {
     vol.Optional(CONF_RELAY_REPORTS_OFF): cv.boolean,
     vol.Optional(CONF_SEND_ENDPOINT_STOP): cv.boolean,
     vol.Optional(CONF_REVERSE_ON_OPPOSITE_COMMAND): cv.boolean,
+    vol.Optional(CONF_TOGGLE_REVERSES_LAST_DIRECTION): cv.boolean,
     **TRAVEL_TIME_SCHEMA,
 }
 
@@ -196,6 +199,7 @@ ENTITY_COVER_SCHEMA = {
     **BASE_DEVICE_SCHEMA,
     vol.Required(CONF_COVER_ENTITY_ID): cv.entity_id,
     vol.Optional(CONF_REVERSE_ON_OPPOSITE_COMMAND): cv.boolean,
+    vol.Optional(CONF_TOGGLE_REVERSES_LAST_DIRECTION): cv.boolean,
     **TRAVEL_TIME_SCHEMA,
 }
 
@@ -206,6 +210,7 @@ DEFAULTS_SCHEMA = vol.Schema(
         # No default=: an absent key must fall through to
         # DEFAULT_REVERSE_ON_OPPOSITE_COMMAND in devices_from_config.
         vol.Optional(CONF_REVERSE_ON_OPPOSITE_COMMAND): cv.boolean,
+        vol.Optional(CONF_TOGGLE_REVERSES_LAST_DIRECTION): cv.boolean,
         vol.Optional(CONF_TRAVELLING_TIME_DOWN, default=None): NULLABLE_DURATION,
         vol.Optional(CONF_TRAVELLING_TIME_UP, default=None): NULLABLE_DURATION,
         vol.Optional(CONF_TILTING_TIME_DOWN, default=None): NULLABLE_DURATION,
@@ -416,6 +421,10 @@ def _create_cover_from_options(options, device_id="", name=""):
         "reverse_on_opposite_command": options.get(
             CONF_REVERSE_ON_OPPOSITE_COMMAND, DEFAULT_REVERSE_ON_OPPOSITE_COMMAND
         ),
+        "toggle_reverses_last_direction": options.get(
+            CONF_TOGGLE_REVERSES_LAST_DIRECTION,
+            DEFAULT_TOGGLE_REVERSES_LAST_DIRECTION,
+        ),
     }
 
     if control_mode == CONTROL_MODE_WRAPPED:
@@ -550,12 +559,20 @@ def devices_from_config(domain_config):
             DEFAULT_REVERSE_ON_OPPOSITE_COMMAND,
         )
         config.pop(CONF_REVERSE_ON_OPPOSITE_COMMAND, None)
+        toggle_reverses_last_direction = _get_value(
+            CONF_TOGGLE_REVERSES_LAST_DIRECTION,
+            config,
+            defaults,
+            DEFAULT_TOGGLE_REVERSES_LAST_DIRECTION,
+        )
+        config.pop(CONF_TOGGLE_REVERSES_LAST_DIRECTION, None)
 
         options[CONF_CONTROL_MODE] = control_mode
         options[CONF_PULSE_TIME] = pulse_time
         options[CONF_RELAY_REPORTS_OFF] = relay_reports_off
         options[CONF_SEND_ENDPOINT_STOP] = send_endpoint_stop
         options[CONF_REVERSE_ON_OPPOSITE_COMMAND] = reverse_on_opposite_command
+        options[CONF_TOGGLE_REVERSES_LAST_DIRECTION] = toggle_reverses_last_direction
 
         if open_switch:
             options[CONF_OPEN_SWITCH_ENTITY_ID] = open_switch

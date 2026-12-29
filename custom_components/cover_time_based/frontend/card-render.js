@@ -417,6 +417,16 @@ export function renderInputEntities(card, c) {
         ${renderReverseToggle(card, c)}
         ${renderToggleWithHelp(
           card,
+          "toggle_reverses_last_direction.label",
+          "toggle_reverses_last_direction.helper",
+          c.toggle_reverses_last_direction === true,
+          (e) =>
+            card._updateLocal({
+              toggle_reverses_last_direction: e.target.checked,
+            }),
+        )}
+        ${renderToggleWithHelp(
+          card,
           "recalibrate_before_position.label",
           "recalibrate_before_position.helper",
           c.recalibrate_before_position === true,
@@ -534,6 +544,16 @@ export function renderInputEntities(card, c) {
         (e) => card._updateLocal({ force_endpoint_redrive: e.target.checked }),
       )}
       ${renderReverseToggle(card, c)}
+      ${renderToggleWithHelp(
+        card,
+        "toggle_reverses_last_direction.label",
+        "toggle_reverses_last_direction.helper",
+        c.toggle_reverses_last_direction === true,
+        (e) =>
+          card._updateLocal({
+            toggle_reverses_last_direction: e.target.checked,
+          }),
+      )}
       ${renderToggleWithHelp(
         card,
         "wait_for_relay_feedback.label",

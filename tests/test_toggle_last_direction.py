@@ -7,8 +7,28 @@ import pytest
 from custom_components.cover_time_based.cover import CONTROL_MODE_SWITCH
 
 
+class TestAsyncToggleDefaultDisabled:
+    """When toggle_reverses_last_direction is off (default), HA's default toggle runs."""
+
+    @pytest.mark.asyncio
+    async def test_default_is_false_and_delegates_to_super(self, make_cover):
+        cover = make_cover(
+            control_mode=CONTROL_MODE_SWITCH,
+            travel_time_close=10.0,
+            travel_time_open=10.0,
+        )
+        assert cover.extra_state_attributes["toggle_reverses_last_direction"] is False
+
+        # Stopped at 60% after closing: with option off, default HA toggle closes
+        cover.travel_calc.set_position(60)
+        cover._last_direction = "closing"
+        with patch.object(cover, "async_write_ha_state"):
+            await cover.async_toggle()
+        assert cover.is_closing
+
+
 class TestAsyncToggleReversesLastDirection:
-    """cover.toggle stops while moving and reverses the last direction when idle."""
+    """With toggle_reverses_last_direction on, toggle stops or reverses last direction."""
 
     @pytest.mark.asyncio
     async def test_toggle_stops_when_opening_then_closes(self, make_cover):
@@ -16,7 +36,9 @@ class TestAsyncToggleReversesLastDirection:
             control_mode=CONTROL_MODE_SWITCH,
             travel_time_close=10.0,
             travel_time_open=10.0,
+            toggle_reverses_last_direction=True,
         )
+        assert cover.extra_state_attributes["toggle_reverses_last_direction"] is True
         cover.travel_calc.set_position(0)
 
         with patch.object(cover, "async_write_ha_state"):
@@ -47,6 +69,7 @@ class TestAsyncToggleReversesLastDirection:
             control_mode=CONTROL_MODE_SWITCH,
             travel_time_close=10.0,
             travel_time_open=10.0,
+            toggle_reverses_last_direction=True,
         )
         cover.travel_calc.set_position(100)
 
@@ -71,7 +94,10 @@ class TestAsyncToggleReversesLastDirection:
 
     @pytest.mark.asyncio
     async def test_toggle_at_endpoints_moves_away_from_limit(self, make_cover):
-        cover = make_cover(control_mode=CONTROL_MODE_SWITCH)
+        cover = make_cover(
+            control_mode=CONTROL_MODE_SWITCH,
+            toggle_reverses_last_direction=True,
+        )
 
         with patch.object(cover, "async_write_ha_state"):
             # At 0%, even if last_direction is opening, toggle must open
@@ -114,7 +140,10 @@ class TestLastDirectionPersistence:
         _mock_position_store.async_get = AsyncMock(
             return_value={"position": 50, "last_direction": "closing"}
         )
-        cover = make_cover(control_mode=CONTROL_MODE_SWITCH)
+        cover = make_cover(
+            control_mode=CONTROL_MODE_SWITCH,
+            toggle_reverses_last_direction=True,
+        )
 
         with patch(
             "custom_components.cover_time_based.cover_base.async_track_state_change_event"

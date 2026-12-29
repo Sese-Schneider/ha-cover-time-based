@@ -16,9 +16,11 @@ from .calibration import CALIBRATABLE_ATTRIBUTES
 from .const import (
     CONF_LINK_TO_DEVICE,
     CONF_REVERSE_ON_OPPOSITE_COMMAND,
+    CONF_TOGGLE_REVERSES_LAST_DIRECTION,
     DEFAULT_LINK_TO_DEVICE,
     DEFAULT_POSITION_REPORTING,
     DEFAULT_REVERSE_ON_OPPOSITE_COMMAND,
+    DEFAULT_TOGGLE_REVERSES_LAST_DIRECTION,
     DOMAIN,
     POSITION_REPORTING_VALUES,
 )
@@ -171,6 +173,12 @@ _CONFIG_FIELDS: tuple[_ConfigField, ...] = (
         CONF_REVERSE_ON_OPPOSITE_COMMAND,
         _BOOL,
         default=DEFAULT_REVERSE_ON_OPPOSITE_COMMAND,
+    ),
+    _ConfigField(
+        "toggle_reverses_last_direction",
+        CONF_TOGGLE_REVERSES_LAST_DIRECTION,
+        _BOOL,
+        default=DEFAULT_TOGGLE_REVERSES_LAST_DIRECTION,
     ),
     _ConfigField(
         "wait_for_relay_feedback",
