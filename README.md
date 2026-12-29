@@ -1099,7 +1099,7 @@ listed here, use the card.
 | `relay_reports_off` | boolean | _Optional_ | Toggle mode: set `false` for pulse modules that never report their off. | true |
 | `send_endpoint_stop` | boolean | _Optional_ | Pulse mode: set `false` for auto-stop controllers that reposition on a stop received while stopped. | true |
 | `reverse_on_opposite_command` | boolean | _Optional_ | All modes: set `false` so an open or close sent while the cover is moving, or a position of 0% or 100% against its direction of travel, only stops it instead of reversing it. Covers with tilt always just stop on an open or close. | true |
-| `toggle_reverses_last_direction` | boolean | _Optional_ | All modes: set `true` so `cover.toggle` stops the cover if it is moving, moves away from the limit at 0% or 100%, and otherwise moves in the opposite direction of its last travel (persisted across restarts). | false |
+| `toggle_reverses_last_direction` | boolean | _Optional_ | All modes: set `true` so `cover.toggle` stops the cover if it is moving, moves away from the limit at 0% or 100%, and otherwise moves in the opposite direction of its last travel (persisted across restarts). Note: in dashboard cards, use `perform_action: cover.toggle` rather than `action: toggle` (Home Assistant's frontend `action: toggle` calls `open_cover`/`close_cover` directly instead of `cover.toggle`). | false |
 | `direction_change_delay` | float | _Deprecated_ | No longer configurable. Accepted and ignored; the reversing pause is fixed at 1.0s. | — |
 
 The cover is unavailable until both `travelling_time_down` and `travelling_time_up` are set.
