@@ -204,6 +204,7 @@ class CoverTimeBased(
         # the cover at (None when nothing is parked).
         self._parked_travel_target: int | None = None
         self._last_command = None
+        self._last_direction: str | None = None
         # Claimed by every command that supersedes an in-flight movement; read
         # across the settle gap by _settle_before_reversing and
         # _rest_before_driving.
@@ -342,6 +343,9 @@ class CoverTimeBased(
             store = await async_get_position_store(self.hass)
             stored = await store.async_get(self._config_entry_id)
             if stored is not None:
+                last_dir = stored.get("last_direction")
+                if last_dir in ("opening", "closing"):
+                    self._last_direction = last_dir
                 self._apply_restored_extra(stored)
                 return stored.get("position"), stored.get("tilt_position")
 
@@ -349,6 +353,9 @@ class CoverTimeBased(
         self._log("async_added_to_hass :: oldState %s", old_state)
         if old_state is None:
             return None, None
+        last_dir = old_state.attributes.get("last_direction")
+        if last_dir in ("opening", "closing"):
+            self._last_direction = last_dir
         return (
             old_state.attributes.get(ATTR_CURRENT_POSITION),
             old_state.attributes.get(ATTR_CURRENT_TILT_POSITION),
@@ -377,6 +384,8 @@ class CoverTimeBased(
             tilt_position = self.tilt_calc.current_position()
             if tilt_position is not None:
                 data["tilt_position"] = int(tilt_position)
+        if self._last_direction is not None:
+            data["last_direction"] = self._last_direction
         data.update(self._extra_persist_data())
         store = await async_get_position_store(self.hass)
         if self._removed and not final:
@@ -743,6 +752,8 @@ class CoverTimeBased(
         attr[CONF_WAIT_FOR_RELAY_FEEDBACK] = self._wait_for_relay_feedback
         attr[CONF_RECALIBRATE_BEFORE_POSITION] = self._recalibrate_before_position
         attr[CONF_REVERSE_ON_OPPOSITE_COMMAND] = self._reverse_on_opposite_command
+        if self._last_direction is not None:
+            attr["last_direction"] = self._last_direction
         if self._calibration is not None:
             attr["calibration_active"] = True
             attr["calibration_attribute"] = self._calibration.attribute
@@ -757,6 +768,39 @@ class CoverTimeBased(
     # -----------------------------------------------------------------------
     # Public HA service handlers
     # -----------------------------------------------------------------------
+
+    async def async_toggle(self, **kwargs):
+        """Toggle the cover: stop if moving, otherwise reverse last direction."""
+        self._require_configured()
+        self._log(
+            "async_toggle :: opening=%s closing=%s pos=%s last_dir=%s",
+            self.is_opening,
+            self.is_closing,
+            self.current_cover_position,
+            self._last_direction,
+        )
+        if (
+            self.is_opening
+            or self.is_closing
+            or (
+                self._startup_delay_task is not None
+                and not self._startup_delay_task.done()
+            )
+        ):
+            await self.async_stop_cover()
+            return
+
+        if self.is_closed:
+            await self.async_open_cover()
+            return
+        if self.travel_calc.is_open():
+            await self.async_close_cover()
+            return
+
+        if self._last_direction == "closing":
+            await self.async_open_cover()
+        else:
+            await self.async_close_cover()
 
     async def async_close_cover(self, **kwargs):
         """Close the cover fully.
@@ -2355,6 +2399,10 @@ class CoverTimeBased(
                     delay=extra_delay,
                     base_monotonic=base_monotonic,
                 )
+            if self.travel_calc.travel_direction == TravelStatus.DIRECTION_UP:
+                self._last_direction = "opening"
+            elif self.travel_calc.travel_direction == TravelStatus.DIRECTION_DOWN:
+                self._last_direction = "closing"
             self.start_auto_updater()
 
         # A _send_* that just energized a relay OFF->ON under
