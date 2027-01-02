@@ -306,10 +306,10 @@ class TestLateConfirmation:
         self, make_cover, mode
     ):
         """Waited out in scaled time: 11/12 of the window."""
-        cover = _make(make_cover, mode)
-        with patch.object(cover_echo_filter, "RELAY_FEEDBACK_TIMEOUT", 0.6):
+        cover = _make(make_cover, mode, travel_time_open=1000)
+        with patch.object(cover_echo_filter, "RELAY_FEEDBACK_TIMEOUT", 1.2):
             await cover.async_open_cover()
-            await asyncio.sleep(0.55)
+            await asyncio.sleep(1.1)
             await _confirm(cover, "switch.open")
 
         assert cover.is_opening
@@ -562,8 +562,8 @@ class TestConfirmedTiltMotorIsStopped:
                 tilt_mode="dual_motor",
                 tilt_open_switch="switch.tilt_open",
                 tilt_close_switch="switch.tilt_close",
-                tilt_time_open=3,
-                tilt_time_close=3,
+                tilt_time_open=300,
+                tilt_time_close=300,
                 travel_time_close=0.05,
             )
         )
@@ -794,9 +794,11 @@ class TestAssumedPositions:
             None,
             wait=wait,
             tilt_mode=mode,
-            tilt_time_open=2,
-            tilt_time_close=2,
+            tilt_time_open=200,
+            tilt_time_close=200,
             travel_startup_delay=5,
+            travel_time_open=1000,
+            travel_time_close=1000,
         )
         cover.tilt_calc.set_position(80)
         await cover.async_open_cover()
@@ -816,7 +818,10 @@ class TestAssumedPositions:
         """The slats move out of the way first: the cover has yet to start."""
         cover = _stub(
             _make_dual_motor(
-                make_cover, control_mode=mode, safe_tilt_position=100, tilt_time_open=1
+                make_cover,
+                control_mode=mode,
+                safe_tilt_position=100,
+                tilt_time_open=100,
             )
         )
         cover._wait_for_relay_feedback = wait
@@ -1155,12 +1160,17 @@ class TestSingleButton:
     ):
         """Three presses take longer to send than the relay is given to
         report: giving up before the last one would leave its run untracked."""
-        with patch.object(cover_single_button_mode, "DIRECTION_CHANGE_DELAY", 0.05):
+        # Below the 0.2 s the presses take, with room for a slow machine.
+        with (
+            patch.object(cover_single_button_mode, "DIRECTION_CHANGE_DELAY", 0.05),
+            patch.object(cover_echo_filter, "RELAY_FEEDBACK_TIMEOUT", 0.15),
+        ):
             cover = _button(make_cover, Phase.STOPPED_AFTER_DOWN, pulse_time=0.05)
             await cover.async_close_cover()
             await asyncio.sleep(0)
-            while len(_taps(cover, "switch.button")) < 3:
-                await asyncio.sleep(0.005)
+            async with asyncio.timeout(2):
+                while len(_taps(cover, "switch.button")) < 3:
+                    await asyncio.sleep(0.005)
             assert _parked(cover, "switch.button")
             for _ in range(3):
                 await cover._async_switch_state_changed(
@@ -1205,12 +1215,15 @@ class TestSingleButton:
 
         cover.hass.services.async_call.side_effect = relay
         with (
-            patch.object(cover_echo_filter, "RELAY_FEEDBACK_TIMEOUT", 0.1),
+            patch.object(cover_echo_filter, "RELAY_FEEDBACK_TIMEOUT", 0.5),
             patch.object(cover_single_button_mode, "DIRECTION_CHANGE_DELAY", 0.02),
         ):
             await cover.async_close_cover()
             await _until_given_up(cover)
             if not lost:
+                if cover._press_task is not None:
+                    await cover._press_task
+                await asyncio.gather(*reports)
                 assert moving == [False, False, True]
                 return
 
