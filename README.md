@@ -7,7 +7,6 @@ A Home Assistant integration that controls and tracks a cover's position using t
 [![GitHub Release][releases-shield]][releases]
 [![License][license-shield]](LICENSE)
 
-![Project Maintenance][maintenance-shield]
 [![GitHub Activity][commits-shield]][commits]
 
 Many covers have no way of reporting where they are: a roller shutter on a plain
@@ -1109,6 +1108,5 @@ The cover is unavailable until both `travelling_time_down` and `travelling_time_
 [commits]: https://github.com/Sese-Schneider/ha-cover-time-based/commits/main
 [installations-shield]: https://img.shields.io/badge/dynamic/json?url=https://analytics.home-assistant.io/custom_integrations.json&query=$.cover_time_based.total&label=Active%20installations&color=41BDF5&style=for-the-badge
 [license-shield]: https://img.shields.io/github/license/Sese-Schneider/ha-cover-time-based?style=for-the-badge
-[maintenance-shield]: https://img.shields.io/maintenance/yes/2026.svg?style=for-the-badge
 [releases-shield]: https://img.shields.io/github/v/release/Sese-Schneider/ha-cover-time-based?style=for-the-badge
 [releases]: https://github.com/Sese-Schneider/ha-cover-time-based/releases
