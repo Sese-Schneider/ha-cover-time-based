@@ -307,13 +307,18 @@ class TestLateConfirmation:
     ):
         """Waited out in scaled time: 11/12 of the window."""
         cover = _make(make_cover, mode, travel_time_open=1000)
-        with patch.object(cover_echo_filter, "RELAY_FEEDBACK_TIMEOUT", 1.2):
+        with patch.object(cover_echo_filter, "RELAY_FEEDBACK_TIMEOUT", 2.4):
             await cover.async_open_cover()
-            await asyncio.sleep(1.1)
+            await asyncio.sleep(2.2)
+            assert _parked(cover, "switch.open")
+            reported = time.monotonic()
             await _confirm(cover, "switch.open")
 
         assert cover.is_opening
         assert cover.current_cover_position == 50
+        assert cover.travel_calc._last_known_position_timestamp == pytest.approx(
+            reported, abs=0.5
+        )
 
     @pytest.mark.asyncio
     async def test_an_on_not_matched_to_the_drive_still_counts_at_the_timeout(
@@ -2201,8 +2206,9 @@ class TestPartlyReportedPresses:
                 attribute="travel_time_close", timeout=timeout
             )
             assert cover._calibration.feedback_wait is None
-            while len(_taps(cover, "switch.button")) < presses:
-                await asyncio.sleep(0.005)
+            async with asyncio.timeout(2):
+                while len(_taps(cover, "switch.button")) < presses:
+                    await asyncio.sleep(0.005)
             await asyncio.sleep(0.02)
             if ended_by == "finish":
                 await cover.stop_calibration()
