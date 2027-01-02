@@ -36,7 +36,14 @@ test("link_to_device toggle renders for wrapped mode, off by default", async () 
   expect(toggle.checked).toBe(false);
 });
 
-for (const mode of ["switch", "pulse", "toggle", "toggle_opposite", "single_button"]) {
+for (const mode of [
+  "switch",
+  "pulse",
+  "toggle",
+  "toggle_opposite",
+  "toggle_any",
+  "single_button",
+]) {
   test(`link_to_device toggle does NOT render for ${mode} mode`, async () => {
     card = await mountCard(makeHass(), {
       selectedEntity: "cover.x",

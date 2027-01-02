@@ -1134,9 +1134,10 @@ class TestOtherControlModes:
         [
             {"control_mode": "toggle"},
             {"control_mode": "toggle_opposite"},
+            {"control_mode": "toggle_any"},
             {"control_mode": "pulse", "stop_switch": "switch.stop"},
         ],
-        ids=["toggle", "toggle_opposite", "pulse"],
+        ids=["toggle", "toggle_opposite", "toggle_any", "pulse"],
     )
     @pytest.mark.parametrize("believed_tilt", [0, None], ids=["redrive", "unknown"])
     async def test_other_control_modes_end_with_slats_closed(

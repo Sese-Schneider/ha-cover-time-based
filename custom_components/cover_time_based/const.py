@@ -18,6 +18,7 @@ CONTROL_MODE_SWITCH = "switch"
 CONTROL_MODE_PULSE = "pulse"
 CONTROL_MODE_TOGGLE = "toggle"
 CONTROL_MODE_TOGGLE_OPPOSITE = "toggle_opposite"
+CONTROL_MODE_TOGGLE_ANY = "toggle_any"
 CONTROL_MODE_SINGLE_BUTTON = "single_button"
 
 CONF_TILT_MODE = "tilt_mode"

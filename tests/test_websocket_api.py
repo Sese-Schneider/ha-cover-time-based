@@ -35,6 +35,7 @@ from custom_components.cover_time_based.cover import (
     CONTROL_MODE_SINGLE_BUTTON,
     CONTROL_MODE_SWITCH,
     CONTROL_MODE_TOGGLE,
+    CONTROL_MODE_TOGGLE_ANY,
     CONTROL_MODE_TOGGLE_OPPOSITE,
     CONTROL_MODE_WRAPPED,
     DEFAULT_PULSE_TIME,
@@ -1350,20 +1351,23 @@ class TestTiltModeSchemaValidation:
 
 
 class TestControlModeSchemaValidation:
-    """Verify the update_config schema accepts the toggle_opposite control mode."""
+    """Verify the update_config schema accepts the later toggle control modes."""
 
-    def test_toggle_opposite_accepted(self):
-        """toggle_opposite must pass schema validation for control_mode."""
+    @pytest.mark.parametrize(
+        "mode", [CONTROL_MODE_TOGGLE_OPPOSITE, CONTROL_MODE_TOGGLE_ANY]
+    )
+    def test_toggle_modes_accepted(self, mode):
+        """They must pass schema validation for control_mode."""
         schema = ws_update_config._ws_schema
         result = schema(
             {
                 "id": 1,
                 "type": "cover_time_based/update_config",
                 "entity_id": ENTITY_ID,
-                "control_mode": CONTROL_MODE_TOGGLE_OPPOSITE,
+                "control_mode": mode,
             }
         )
-        assert result["control_mode"] == CONTROL_MODE_TOGGLE_OPPOSITE
+        assert result["control_mode"] == mode
 
 
 class TestTiltPositionLimitSchemaValidation:

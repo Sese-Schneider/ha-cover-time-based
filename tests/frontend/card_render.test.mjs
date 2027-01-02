@@ -336,7 +336,7 @@ test("entity info row shows the selectedEntity string", async () => {
 // _renderControlMode — four option values; pulse-time field
 // ---------------------------------------------------------------------------
 
-test("control mode select has six options: wrapped/switch/pulse/toggle/toggle_opposite/single_button", async () => {
+test("control mode select has seven options: wrapped/switch/pulse/toggle/toggle_opposite/toggle_any/single_button", async () => {
   card = await mountCard(makeHass(), {
     selectedEntity: "cover.x",
     config: switchCfg(),
@@ -351,6 +351,7 @@ test("control mode select has six options: wrapped/switch/pulse/toggle/toggle_op
     "pulse",
     "toggle",
     "toggle_opposite",
+    "toggle_any",
     "single_button",
   ]);
 });
@@ -404,16 +405,19 @@ test("toggle_opposite mode: its option has the selected attribute", async () => 
   expect(selectedOpt?.value).toBe("toggle_opposite");
 });
 
-test("toggle_opposite mode shows the relay_reports_off toggle", async () => {
-  card = await mountCard(makeHass(), {
-    selectedEntity: "cover.x",
-    config: toggleOppositeCfg(),
-    activeTab: "device",
-  });
-  const labels = [...card.shadowRoot.querySelectorAll(".toggle-label")].map((n) => n.textContent);
-  // The relay_reports_off toggle label is present (same as toggle mode).
-  expect(labels.some((t) => /report/i.test(t))).toBe(true);
-});
+test.each(["toggle_opposite", "toggle_any"])(
+  "%s mode shows the relay_reports_off toggle",
+  async (control_mode) => {
+    card = await mountCard(makeHass(), {
+      selectedEntity: "cover.x",
+      config: toggleOppositeCfg({ control_mode }),
+      activeTab: "device",
+    });
+    const labels = [...card.shadowRoot.querySelectorAll(".toggle-label")].map((n) => n.textContent);
+    // The relay_reports_off toggle label is present (same as toggle mode).
+    expect(labels.some((t) => /report/i.test(t))).toBe(true);
+  },
+);
 
 test("single_button mode shows the relay_reports_off toggle", async () => {
   card = await mountCard(makeHass(), {

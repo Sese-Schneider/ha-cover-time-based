@@ -216,6 +216,9 @@ export function renderControlMode(card, c) {
         <option value="toggle_opposite" ?selected=${mode === "toggle_opposite"}>
           ${card._t("control_mode.toggle_opposite")}
         </option>
+        <option value="toggle_any" ?selected=${mode === "toggle_any"}>
+          ${card._t("control_mode.toggle_any")}
+        </option>
         <option value="single_button" ?selected=${mode === "single_button"}>
           ${card._t("control_mode.single_button")}
         </option>
@@ -487,6 +490,7 @@ export function renderInputEntities(card, c) {
       ${
         c.control_mode === "toggle" ||
         c.control_mode === "toggle_opposite" ||
+        c.control_mode === "toggle_any" ||
         c.control_mode === "single_button"
           ? renderToggleWithHelp(
               card,

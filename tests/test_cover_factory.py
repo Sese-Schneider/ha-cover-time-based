@@ -39,6 +39,7 @@ from custom_components.cover_time_based.cover import (
     CONTROL_MODE_SINGLE_BUTTON,
     CONTROL_MODE_SWITCH,
     CONTROL_MODE_TOGGLE,
+    CONTROL_MODE_TOGGLE_ANY,
     CONTROL_MODE_TOGGLE_OPPOSITE,
     CONTROL_MODE_WRAPPED,
     DEFAULTS_SCHEMA,
@@ -52,6 +53,7 @@ from custom_components.cover_time_based.cover_single_button_mode import (
     SingleButtonModeCover,
 )
 from custom_components.cover_time_based.cover_switch_mode import SwitchModeCover
+from custom_components.cover_time_based.cover_toggle_any_mode import ToggleAnyModeCover
 from custom_components.cover_time_based.cover_toggle_mode import ToggleModeCover
 from custom_components.cover_time_based.cover_toggle_opposite_mode import (
     ToggleOppositeModeCover,
@@ -151,6 +153,20 @@ class TestCreateCoverFromOptions:
             name="Test",
         )
         assert isinstance(cover, ToggleOppositeModeCover)
+        assert cover._relay_reports_off is False
+
+    def test_creates_toggle_any_mode_cover(self):
+        cover = _create_cover_from_options(
+            {
+                CONF_CONTROL_MODE: CONTROL_MODE_TOGGLE_ANY,
+                CONF_OPEN_SWITCH_ENTITY_ID: "switch.open",
+                CONF_CLOSE_SWITCH_ENTITY_ID: "switch.close",
+                CONF_RELAY_REPORTS_OFF: False,
+            },
+            device_id="test",
+            name="Test",
+        )
+        assert isinstance(cover, ToggleAnyModeCover)
         assert cover._relay_reports_off is False
 
     def test_creates_wrapped_cover(self):
@@ -638,6 +654,7 @@ class TestInputModeSchemaValidation:
             CONTROL_MODE_PULSE,
             CONTROL_MODE_TOGGLE,
             CONTROL_MODE_TOGGLE_OPPOSITE,
+            CONTROL_MODE_TOGGLE_ANY,
         ],
     )
     def test_switch_cover_schema_accepts_input_mode(self, value):
@@ -1069,6 +1086,7 @@ class TestSingleButtonYamlRelayRequirement:
             CONTROL_MODE_TOGGLE,
             CONTROL_MODE_PULSE,
             CONTROL_MODE_TOGGLE_OPPOSITE,
+            CONTROL_MODE_TOGGLE_ANY,
         ],
     )
     def test_two_relay_mode_requires_close(self, mode):

@@ -1,13 +1,15 @@
 """Shared base for toggle-style momentary-relay covers.
 
 Toggle-style motor controllers act on a relay's OFF->ON edge and self-release
-their momentary relays. Two sibling modes build on this base and differ only in
+their momentary relays. Three modes build on this base and differ only in
 which button stops a moving cover:
 
 - ToggleModeCover (same button): a second pulse on the *same* direction relay
   stops the motor.
 - ToggleOppositeModeCover (opposite button): a pulse on the *opposite* direction
   relay stops the motor.
+- ToggleAnyModeCover (either button): a pulse on *either* direction relay stops
+  the motor.
 
 Everything else — the rising-edge pulse machinery, the relay_reports_off
 handling for hardware-managed pulse modules (Aqara T2, issue #105), the

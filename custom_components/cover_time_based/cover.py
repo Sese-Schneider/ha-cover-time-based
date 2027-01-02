@@ -54,6 +54,7 @@ from .const import (
     CONTROL_MODE_SINGLE_BUTTON,
     CONTROL_MODE_SWITCH,
     CONTROL_MODE_TOGGLE,
+    CONTROL_MODE_TOGGLE_ANY,
     CONTROL_MODE_TOGGLE_OPPOSITE,
     CONTROL_MODE_WRAPPED,
     DEFAULT_ASSUMED_STATE,
@@ -114,6 +115,7 @@ INPUT_MODE_VALUES = [
     CONTROL_MODE_PULSE,
     CONTROL_MODE_TOGGLE,
     CONTROL_MODE_TOGGLE_OPPOSITE,
+    CONTROL_MODE_TOGGLE_ANY,
     CONTROL_MODE_SINGLE_BUTTON,
 ]
 
@@ -363,6 +365,7 @@ def _create_cover_from_options(options, device_id="", name=""):
     from .cover_pulse_mode import PulseModeCover
     from .cover_single_button_mode import SingleButtonModeCover
     from .cover_switch_mode import SwitchModeCover
+    from .cover_toggle_any_mode import ToggleAnyModeCover
     from .cover_toggle_mode import ToggleModeCover
     from .cover_toggle_opposite_mode import ToggleOppositeModeCover
     from .cover_wrapped import WrappedCoverTimeBased
@@ -459,6 +462,17 @@ def _create_cover_from_options(options, device_id="", name=""):
         )
     elif control_mode == CONTROL_MODE_TOGGLE_OPPOSITE:
         return ToggleOppositeModeCover(
+            relay_reports_off=options.get(
+                CONF_RELAY_REPORTS_OFF, DEFAULT_RELAY_REPORTS_OFF
+            ),
+            release_relay_after_pulse=options.get(
+                CONF_RELEASE_RELAY_AFTER_PULSE, DEFAULT_RELEASE_RELAY_AFTER_PULSE
+            ),
+            pulse_time=pulse_time,
+            **switch_args,
+        )
+    elif control_mode == CONTROL_MODE_TOGGLE_ANY:
+        return ToggleAnyModeCover(
             relay_reports_off=options.get(
                 CONF_RELAY_REPORTS_OFF, DEFAULT_RELAY_REPORTS_OFF
             ),

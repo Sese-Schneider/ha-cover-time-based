@@ -401,6 +401,8 @@ async def test_a_suppressed_idle_stop_does_not_restart_the_rest(
         ("switch", "switch.close", "on", "off"),
         ("toggle", "switch.close", "off", "on"),
         ("toggle_opposite", "switch.open", "off", "on"),
+        ("toggle_any", "switch.open", "off", "on"),
+        ("toggle_any", "switch.close", "off", "on"),
         ("pulse", "switch.stop", "off", "on"),
     ],
 )
@@ -423,7 +425,9 @@ async def test_open_straight_after_a_wall_switch_stop_waits_out_the_rest(
     assert gated_sleep.slept == [pytest.approx(DIRECTION_CHANGE_DELAY)]
 
 
-@pytest.mark.parametrize("mode", ["switch", "toggle", "toggle_opposite", "pulse"])
+@pytest.mark.parametrize(
+    "mode", ["switch", "toggle", "toggle_opposite", "toggle_any", "pulse"]
+)
 @pytest.mark.asyncio
 async def test_open_straight_after_reaching_the_bottom_waits_out_the_rest(
     make_cover, clock, gated_sleep, mode

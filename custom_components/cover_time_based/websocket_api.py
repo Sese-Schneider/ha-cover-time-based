@@ -59,6 +59,7 @@ from .cover import (
     CONTROL_MODE_SINGLE_BUTTON,
     CONTROL_MODE_SWITCH,
     CONTROL_MODE_TOGGLE,
+    CONTROL_MODE_TOGGLE_ANY,
     CONTROL_MODE_TOGGLE_OPPOSITE,
     CONTROL_MODE_WRAPPED,
     DEFAULT_ASSUMED_STATE,
@@ -134,6 +135,7 @@ _CONFIG_FIELDS: tuple[_ConfigField, ...] = (
                 CONTROL_MODE_PULSE,
                 CONTROL_MODE_TOGGLE,
                 CONTROL_MODE_TOGGLE_OPPOSITE,
+                CONTROL_MODE_TOGGLE_ANY,
                 CONTROL_MODE_SINGLE_BUTTON,
             ]
         ),

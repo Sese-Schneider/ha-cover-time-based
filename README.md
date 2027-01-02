@@ -138,36 +138,37 @@ the rest of the options on the tab change to match it.
 | **Pulse (momentary)** | Push-button relays, where a brief on/off pulse starts the motor. Needs a separate stop button. |
 | **Toggle (same button)** | A brief pulse starts the motor, and a second pulse on the same button stops it. |
 | **Toggle (opposite button)** | A brief pulse starts the motor, and pressing the opposite direction stops it. There is no separate stop button. |
+| **Toggle (either button)** | A brief pulse starts the motor, and pressing either direction stops it. Changing direction takes a second press. |
 | **Single button (cycling)** | One input drives the whole motor: each press advances a fixed down → stop → up → stop cycle, and the motor stops itself at its limits. There is no separate open, close, or stop control. |
 
 The card only ever shows the options that apply to the mode you pick, so this
 table is the quickest way to see what each mode offers. Follow a link for the
 detail. A blank cell means the option is not shown for that mode.
 
-| Option | Wrapped | Switch | Pulse | Toggle | Toggle (opp.) | Single button |
-| --- | :---: | :---: | :---: | :---: | :---: | :---: |
-| [Cover entity](#wrapping-an-existing-cover) | ✓ | | | | | |
-| [Open and Close switch](#controlling-a-cover-with-switches) | | ✓ | ✓ | ✓ | ✓ | |
-| [Stop switch](#controlling-a-cover-with-switches) | | | ✓ | | | |
-| [Button or script](#controlling-a-cover-with-a-single-button) | | | | | | ✓ |
-| [Position reporting](#position-reporting) | ✓ | | | | | |
-| [Force time-based positioning](#force-time-based-positioning) | ✓ | | | | | |
-| [Invert position](#invert-position) | ✓ | | | | | |
-| [Show on the wrapped cover's device page](#show-on-the-wrapped-covers-device-page) | ✓ | | | | | |
-| [Pulse time](#pulse-time) | | | ✓ | | | ✓ |
-| [Relay reports its own OFF](#relay-reports-its-own-off) | | | | ✓ | ✓ | ✓ |
-| [Turn the relay off after the pulse](#turn-the-relay-off-after-the-pulse) | | | | ✓ | ✓ | |
-| [Send stop signal at endpoints](#send-stop-signal-at-endpoints) | | | ✓ | | | |
-| [Don't send Stop when already stopped](#dont-send-stop-when-already-stopped) | ✓ | | ✓ | | | |
-| [Wait for relay confirmation](#wait-for-relay-confirmation-before-tracking) | | ✓ | ✓ | ✓ | ✓ | ✓ |
-| [Resync](#cover_time_basedresync) | | | | | | ✓ |
-| [Assumed state](#assumed-state) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| [Always re-send at the endpoints](#always-re-send-openclose-at-the-endpoints) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| [Reverse on an opposite open/close](#reverse-on-an-opposite-openclose) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| [Fully open before position](#fully-open-before-moving-to-a-position) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| [Tilt](#tilt) | ✓ | ✓ | ✓ | ✓ | ✓ | |
+| Option | Wrapped | Switch | Pulse | Toggle | Toggle (opp.) | Toggle (either) | Single button |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| [Cover entity](#wrapping-an-existing-cover) | ✓ | | | | | | |
+| [Open and Close switch](#controlling-a-cover-with-switches) | | ✓ | ✓ | ✓ | ✓ | ✓ | |
+| [Stop switch](#controlling-a-cover-with-switches) | | | ✓ | | | | |
+| [Button or script](#controlling-a-cover-with-a-single-button) | | | | | | | ✓ |
+| [Position reporting](#position-reporting) | ✓ | | | | | | |
+| [Force time-based positioning](#force-time-based-positioning) | ✓ | | | | | | |
+| [Invert position](#invert-position) | ✓ | | | | | | |
+| [Show on the wrapped cover's device page](#show-on-the-wrapped-covers-device-page) | ✓ | | | | | | |
+| [Pulse time](#pulse-time) | | | ✓ | | | | ✓ |
+| [Relay reports its own OFF](#relay-reports-its-own-off) | | | | ✓ | ✓ | ✓ | ✓ |
+| [Turn the relay off after the pulse](#turn-the-relay-off-after-the-pulse) | | | | ✓ | ✓ | ✓ | |
+| [Send stop signal at endpoints](#send-stop-signal-at-endpoints) | | | ✓ | | | | |
+| [Don't send Stop when already stopped](#dont-send-stop-when-already-stopped) | ✓ | | ✓ | | | | |
+| [Wait for relay confirmation](#wait-for-relay-confirmation-before-tracking) | | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [Resync](#cover_time_basedresync) | | | | | | | ✓ |
+| [Assumed state](#assumed-state) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [Always re-send at the endpoints](#always-re-send-openclose-at-the-endpoints) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [Reverse on an opposite open/close](#reverse-on-an-opposite-openclose) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [Fully open before position](#fully-open-before-moving-to-a-position) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [Tilt](#tilt) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | |
 
-The switch-based modes (Switch, Pulse, and the two Toggle modes) are described
+The switch-based modes (Switch, Pulse, and the three Toggle modes) are described
 together under
 [Controlling a cover with switches](#controlling-a-cover-with-switches).
 The single-button mode is different enough — one input, no independent
@@ -320,7 +321,7 @@ toggle relay releases itself after its own brief pulse, unless
 
 #### Relay reports its own OFF
 
-Applies to both Toggle modes and to Single button. Leave it **on** for normal
+Applies to the three Toggle modes and to Single button. Leave it **on** for normal
 relays, which switch themselves off after a pulse and report that off back to
 Home Assistant. Turn it **off** for hardware-managed pulse modules, such as an
 **Aqara T2** in its internal-pulse mode, that pulse the contact themselves but
@@ -335,7 +336,7 @@ that needs several presses starts tracking from the command time instead.
 
 #### Turn the relay off after the pulse
 
-Applies to both Toggle modes. A toggle relay is expected to release itself
+Applies to the three Toggle modes. A toggle relay is expected to release itself
 after its own brief pulse, so the integration only turns it on. An ordinary
 relay stays on until something turns it off, and a contact left closed after a
 command from Home Assistant can keep the motor from answering the next press.
@@ -386,7 +387,7 @@ Some moves do not wait for confirmation: a separate tilt motor moving the slats
 to a safe position before the cover travels, or putting them back afterwards,
 and the short steps that a startup delay or minimum movement test makes.
 
-One known limit, in the two **Toggle** modes with a separate tilt motor: if you
+One known limit, in the **Toggle** modes with a separate tilt motor: if you
 set a position while the tilt motor is still waiting for its relay to confirm,
 and then press stop before it has, the cover can start moving after the stop. It
 then runs to the end of its travel while its position stays unchanged. Wait for
@@ -398,7 +399,7 @@ Leave it **off** unless the position drifts on a cover whose relay responds
 slowly.
 
 > [!NOTE]
-> On the two **Toggle** modes a stop is a tap on a relay (the driving one again,
+> On the three **Toggle** modes a stop is a tap on a relay (the driving one again,
 > or the opposite one) rather than a guaranteed off, and in **Single button**
 > mode it is another press. A stop you send before the relay confirms is held
 > back until the confirmation arrives and only then tapped out, so it cannot be
@@ -959,7 +960,7 @@ stopped there after a move Home Assistant started depends on the mode:
 - **Pulse** mode sends its dedicated stop pulse (deferred by the run-on time) when
   [Send stop signal at endpoints](#send-stop-signal-at-endpoints) is on, and sends
   nothing when it is off.
-- **Toggle**, **Toggle (opposite button)**, and most wrapped covers send **no
+- The three **Toggle** modes and most wrapped covers send **no
   stop**. The motor runs into its own limit switch, which both avoids an unwanted
   extra movement and resyncs the tracker for free. (In Toggle mode a stop pulse on
   an already-stopped motor would restart it.)
@@ -1006,6 +1007,10 @@ setting can compensate for that.
 > a movement command. So if the tracker and the cover ever disagree, the next
 > stop can drive the cover to its endpoint. This is inherent to the mode on
 > hardware with no position feedback.
+>
+> **Toggle (either button)** mode pulses the driving relay again instead, so a
+> motor already resting on its limit stays there. One that stopped partway still
+> starts again.
 
 </details>
 
@@ -1084,7 +1089,7 @@ listed here, use the card.
 | `close_switch_entity_id` | entity | **Required** for switch, pulse and toggle modes, or `cover_entity_id`; not used in single button mode | Switch that closes the cover. May be a `script` entity in pulse mode. | |
 | `stop_switch_entity_id` | entity | Required in pulse mode | Switch that stops the cover. May be a `script` entity in pulse mode. | None |
 | `cover_entity_id` | entity | **Required**, or the open/close switches | Existing cover entity to wrap. | |
-| `input_mode` | string | _Optional_ | Control mode for switch-based covers: `switch`, `pulse`, `toggle`, `toggle_opposite`, or `single_button`. | `switch` |
+| `input_mode` | string | _Optional_ | Control mode for switch-based covers: `switch`, `pulse`, `toggle`, `toggle_opposite`, `toggle_any`, or `single_button`. | `switch` |
 | `travelling_time_down` | float | _Optional_ | Seconds to close the cover. 0.1–600 s. | unset |
 | `travelling_time_up` | float | _Optional_ | Seconds to open the cover. 0.1–600 s. | unset |
 | `tilting_time_down` | float | _Optional_ | Seconds to tilt the cover fully closed. 0.1–600 s. | None |
